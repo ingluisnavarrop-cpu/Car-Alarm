@@ -1,0 +1,23 @@
+GUIA RAPIDA PARA COTIZAR EN JLCPCB — TacomaAlarm Core v1.1
+============================================================
+
+Archivos listos para subir (en esta misma carpeta):
+1. TacomaAlarm-Core-v1.1-Gerbers.zip   (Gerbers + Drill PTH/NPTH, 100.0 x 98.0 mm, 2 capas)
+2. BOM_JLCPCB_COMPLETO.csv             (60 componentes totales: 42 SMD + 18 THT con codigo LCSC real)
+3. CPL_JLCPCB_COMPLETO.csv             (Coordenadas Pick-and-Place de los 60 componentes)
+
+Pasos en https://cart.jlcpcb.com/quote :
+1. Sube "TacomaAlarm-Core-v1.1-Gerbers.zip" en "Add Gerber file".
+   - Dimensiones detectadas: 100.0 x 98.0 mm, 2 Layers, 1.6 mm FR4.
+2. Activa "PCB Assembly" -> selecciona lado "Top Side" (Quantity: 2 o 5 placas).
+3. En el paso "Bill of Materials", sube:
+   - BOM File: BOM_JLCPCB_COMPLETO.csv
+   - CPL File: CPL_JLCPCB_COMPLETO.csv
+4. Tipo de ensamble (tip de ahorro importante):
+   - Al incluir conectores/reles THT, JLCPCB activa automaticamente "Standard PCBA" + tarifa de soldadura manual THT.
+   - Si quieres comparar cuanto cuesta solo SMD vs Todo ensamblado, en la tabla BOM de JLCPCB puedes desmarcar las filas THT (J_ESP_L/R, J_PWR, J_IN, J_RLY_A/B, J_I2C/OBD/4G/AUX, J_DOOR, F1, C1, C3, K1..K4) y activar "Economic PCBA".
+5. Antes de pagar, revisa SIEMPRE la vista previa 3D interactiva de JLCPCB:
+   - Algunos conectores THT usan punto de origen en Pin 1 segun la huella estandar de KiCad; si alguno aparece girado en el visor 3D de JLCPCB, ahi mismo lo rotas con 1 clic antes de confirmar la orden.
+   - Verifica en el visor el portafusible F1 (C19727305, XF-508P-B-B) respecto a los 4 barrenos del footprint Keystone 3568.
+6. Nota sobre partes no incluidas en la PCB:
+   - Tu tarjeta NodeMCU ESP-32S V1.1 (38 pines) y el fusible Mini-Blade 2A se insertan a mano en sus zocalos (J_ESP_L/R y F1) cuando recibas la placa.

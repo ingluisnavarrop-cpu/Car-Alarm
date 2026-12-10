@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp"
+  android:height="108dp"
+  android:viewportWidth="108"
+  android:viewportHeight="108">
+  <!-- RF Waves -->
+  <path
+    android:strokeColor="#38BDF8"
+    android:strokeWidth="2.4"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M43,34 C49,28 59,28 65,34" />
+  <path
+    android:strokeColor="#38BDF8"
+    android:strokeAlpha="0.6"
+    android:strokeWidth="2.2"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M37,29 C46,20 62,20 71,29" />
+  <!-- Stylized 1997 Tacoma Pickup Silhouette -->
+  <path
+    android:fillColor="#E2E8F0"
+    android:pathData="M24,62 L24,54 L42,53 L47,42 L65,42 L70,52 L83,54 L84,62 L79,62 A7,7 0 0,0 65,62 L43,62 A7,7 0 0,0 29,62 Z" />
+  <!-- Cab Window -->
+  <path
+    android:fillColor="#111926"
+    android:pathData="M48.5,45 L63,45 L67,52 L45.5,52 Z" />
+  <!-- Amber Side Marker / Headlight -->
+  <path
+    android:fillColor="#FFAA00"
+    android:pathData="M80,55 L84,55 L84,58 L80,58 Z" />
+  <path
+    android:fillColor="#EF4444"
+    android:pathData="M24,55 L26.5,55 L26.5,58 L24,58 Z" />
+  <!-- Wheels -->
+  <path
+    android:fillColor="#0A0D12"
+    android:pathData="M36,56 A6,6 0 1,1 35.99,56 Z" />
+  <path
+    android:fillColor="#94A3B8"
+    android:pathData="M36,59 A3,3 0 1,1 35.99,59 Z" />
+  <path
+    android:fillColor="#0A0D12"
+    android:pathData="M72,56 A6,6 0 1,1 71.99,56 Z" />
+  <path
+    android:fillColor="#94A3B8"
+    android:pathData="M72,59 A3,3 0 1,1 71.99,59 Z" />
+</vector>

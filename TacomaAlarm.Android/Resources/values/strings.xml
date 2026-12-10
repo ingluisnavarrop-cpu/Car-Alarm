@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Tacoma \'97</string>
+  <string name="tile_label">Tacoma \'97</string>
+  <string name="widget_description">Control rápido BLE para alarma Toyota Tacoma 1997</string>
+</resources>

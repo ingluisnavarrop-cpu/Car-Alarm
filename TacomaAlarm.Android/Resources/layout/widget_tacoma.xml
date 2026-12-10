@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/widget_bg"
+  android:orientation="vertical"
+  android:padding="12dp">
+
+  <LinearLayout
+    android:id="@+id/widget_header"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingBottom="8dp">
+
+    <TextView
+      android:id="@+id/widget_title"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:fontFamily="sans-serif"
+      android:text="TACOMA '97"
+      android:textColor="#F8FAFC"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_status"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:fontFamily="sans-serif-medium"
+      android:text="LISTO"
+      android:textColor="#38BDF8"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:orientation="horizontal">
+
+    <Button
+      android:id="@+id/widget_btn_lock"
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_marginEnd="6dp"
+      android:layout_weight="1"
+      android:background="@drawable/widget_btn_lock"
+      android:fontFamily="sans-serif-medium"
+      android:minHeight="44dp"
+      android:padding="4dp"
+      android:text="BLOQUEAR"
+      android:textAllCaps="true"
+      android:textColor="#FCA5A5"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <Button
+      android:id="@+id/widget_btn_unlock"
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_marginEnd="6dp"
+      android:layout_weight="1"
+      android:background="@drawable/widget_btn_unlock"
+      android:fontFamily="sans-serif-medium"
+      android:minHeight="44dp"
+      android:padding="4dp"
+      android:text="ABRIR"
+      android:textAllCaps="true"
+      android:textColor="#6EE7B7"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <Button
+      android:id="@+id/widget_btn_mute"
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_weight="1"
+      android:background="@drawable/widget_btn_mute"
+      android:fontFamily="sans-serif-medium"
+      android:minHeight="44dp"
+      android:padding="4dp"
+      android:text="SILENCIO"
+      android:textAllCaps="true"
+      android:textColor="#FCD34D"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,28 @@
+# Compilacion y Binarios (.NET / Android / PlatformIO)
+[Bb]in/
+[Oo]bj/
+.pio/
+__pycache__/
+*.pyc
+
+# Entorno IDE / Usuario
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Artefactos Android y Firmas (NO subir a Git)
+*.apk
+*.aab
+*.keystore
+*.jks
+*.pfx
+
+# Archivos Temporales y SO
+*.log
+*.tmp
+Thumbs.db
+Desktop.ini
+.DS_Store
