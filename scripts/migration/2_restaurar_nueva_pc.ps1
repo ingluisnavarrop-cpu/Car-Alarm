@@ -3,7 +3,7 @@
     Restaura el proyecto Car Alarm verificando SHA-256 de todos los archivos del respaldo.
 
 .EXAMPLE
-    .\scripts\migration\2_restaurar_nueva_pc.ps1 -BackupDir "E:\Respaldo_CarAlarm" -TargetDir "D:\Proyectos\Active\Car Alarm"
+    .\scripts\migration\2_restaurar_nueva_pc.ps1 -BackupDir "E:\Respaldo_CarAlarm" -TargetDir "C:\Proyectos\Active\Car Alarm"
 #>
 [CmdletBinding()]
 param(

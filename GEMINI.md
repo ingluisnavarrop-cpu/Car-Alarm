@@ -54,5 +54,5 @@ python protocol_reference.py
 ## 4. Guía de Migración y Estado
 
 - **Procedimiento detallado y scripts automatizados:** ver [`GUIA-MIGRACION-NUEVA-PC.md`](./GUIA-MIGRACION-NUEVA-PC.md) y [`scripts/migration/`](./scripts/migration/).
-- **Prerrequisitos en PC destino:** `.NET 10 SDK` (`10.0.303+` o compatible con `net10.0`) + workload `android`, Android SDK en `C:\Android\Sdk` (`ANDROID_HOME`, API 36), JDK 17 (`JAVA_HOME`) y Python 3.11+ (opcional KiCad para editar `TacomaAlarm-Core-v1.kicad_pcb`).
-- **Pendiente técnico opcional:** inicializar un repositorio Git privado para versionar el historial futuro.
+- **Prerrequisitos verificados en esta PC:** `.NET 10 / 11 SDK` (compatible con `net10.0`) + workload `android`, Android SDK con **API 36+** en `C:\Program Files (x86)\Android\android-sdk` (ruta usada por `TacomaAlarm.Android.csproj`; `ANDROID_HOME` en `C:\Android\Sdk` solo tiene API 35), Microsoft OpenJDK 17 (`JAVA_HOME`) y Python 3.11+ (opcional KiCad 10+ para editar `TacomaAlarm-Core-v1.kicad_pcb`).
+- **Control de versiones:** repositorio privado activo en GitHub (`origin/master`), con `*.keystore` y `*.apk` excluidos por `.gitignore`.

@@ -1,7 +1,7 @@
 # Contexto del Proyecto: Car Alarm (APK Personalizada + ESP32)
 
-> Archivo de continuidad actualizado el 2026-11-27 para retomar el proyecto al abrir `D:\Proyectos\Active\Car Alarm` como espacio de trabajo activo.
-> **Estado actual:** Fase 1 (APK Android) **completada y verificada en campo (`v1.3.0`)** · Fase 2 (ESP32 + PCB propia) **en pausa lista para diseño KiCad**.
+> Archivo de continuidad actualizado el 2026-12-10 para retomar el proyecto al abrir `Car Alarm` (`C:\Proyectos\Active\Car Alarm`) como espacio de trabajo activo.
+> **Estado actual:** Fase 1 (APK Android) **completada y verificada en campo (`v1.3.0`)** · Fase 2 (ESP32 + PCB propia) **en pausa con diseño KiCad v1.1 verificado (`0 errores DRC`)**.
 
 ---
 
@@ -14,26 +14,26 @@
 
 ## 2. Espacio de trabajo y archivos actuales
 
-- **Carpeta de trabajo:** `D:\Proyectos\Active\Car Alarm`
-- **APK original analizada:** `D:\Proyectos\Active\Car Alarm\CarAlarm.apk` (`2,590,976` bytes)
-- **Manual de la alarma instalado en la camioneta:** `D:\Proyectos\Active\Car Alarm\AlarmaSerie2B_4bot_Se_V3.pdf` (Genius Serie 2B / 4 Botones G24 SE V3, 370 MHz, 21 págs.)
-- **Especificación técnica del protocolo BLE:** `D:\Proyectos\Active\Car Alarm\PROTOCOLO_BLE.md`
-- **Diseño técnico Fase 2 (integración ESP32):** `D:\Proyectos\Active\Car Alarm\DISENO_ESP32_FASE2.md`
-- **Referencia ejecutable y verificador Python:** `D:\Proyectos\Active\Car Alarm\protocol_reference.py`
+- **Carpeta de trabajo actual:** `C:\Proyectos\Active\Car Alarm` (sincronizada vía GitHub privado `origin/master`)
+- **APK original analizada:** `CarAlarm.apk` (`2,590,976` bytes, excluida de Git por `.gitignore`)
+- **Manual de la alarma instalado en la camioneta:** [`AlarmaSerie2B_4bot_Se_V3.pdf`](./AlarmaSerie2B_4bot_Se_V3.pdf) (Genius Serie 2B / 4 Botones G24 SE V3, 370 MHz, 21 págs.)
+- **Especificación técnica del protocolo BLE:** [`PROTOCOLO_BLE.md`](./PROTOCOLO_BLE.md)
+- **Diseño técnico Fase 2 (integración ESP32):** [`DISENO_ESP32_FASE2.md`](./DISENO_ESP32_FASE2.md)
+- **Referencia ejecutable y verificador Python:** [`protocol_reference.py`](./protocol_reference.py)
 - **Solución .NET 10 for Android (Fase 1):**
-  - `TacomaAlarm.sln`
+  - [`TacomaAlarm.sln`](./TacomaAlarm.sln)
   - `TacomaAlarm.Core` — Codificador RF puro (`BleProtocolEncoder.cs`)
-  - `TacomaAlarm.Tests` — Suite unitaria verificada (`20/20` vectores BLE + Canal 37)
+  - `TacomaAlarm.Tests` — Suite de consola verificada (`20/20` vectores BLE + Canal 37, ejecutar con `dotnet run`)
   - `TacomaAlarm.Android` — App nativa (`com.tacoma97.caralarm`, `net10.0-android`, `arm64-v8a`)
-- **Carpeta de Hardware Fase 2 (PCB Propia):** `D:\Proyectos\Active\Car Alarm\Hardware\TacomaAlarm-PCB-v1\`
-  - [`DISENO_ELECTRICO_V1.md`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md) — Manual eléctrico completo, diagrama por bloques y guía JLCPCB PCBA / soldadura manual.
-  - [`TacomaAlarm-Core-v1.kicad_pro`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pro) y [`TacomaAlarm-Core-v1.kicad_pcb`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pcb) (`100 × 80 mm`, 2 capas, `NodeMCU ESP-32S V1.1` a `22.86 mm`).
-  - [`BOM_JLCPCB.csv`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/BOM_JLCPCB.csv), [`CPL_JLCPCB.csv`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/CPL_JLCPCB.csv), [`TacomaAlarm-Core-v1-layout.svg`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1-layout.svg) y [`VERIFICACION_ERC_DRC.txt`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/VERIFICACION_ERC_DRC.txt) (`PASS`).
-- **APKs personalizadas compiladas y firmadas:**
-  - `D:\Proyectos\Active\Car Alarm\TacomaAlarm-v1.0.apk` (`20,871,159` bytes — primera versión verificada en campo)
-  - `D:\Proyectos\Active\Car Alarm\TacomaAlarm-v1.1.apk` (`20,883,447` bytes — `versionCode 2`, estilo NovaDomos + macros G24 SE + Autoinducción opcional `0xE0`)
-  - `D:\Proyectos\Active\Car Alarm\TacomaAlarm-v1.1.1.apk` (`20,883,447` bytes — `versionCode 3`, contraste corregido en interruptores `Switch`, secuencia `B1→B2` sin impacto/puertas y aviso de 10 destellos en Buscador)
-  - `D:\Proyectos\Active\Car Alarm\TacomaAlarm-v1.3.0.apk` (`versionCode 9`, soporte multi-vehículo con **Perfiles de Vehículos**, generador de **ID RF aleatorio** en *Ajustes*, campo editable de **Año** en la placa grabada, selector rápido en barra superior cuando hay ≥ 2 autos y **guía de emparejamiento de nuevas alarmas BLE compatibles** en *Manual*)
+- **Carpeta de Hardware Fase 2 (PCB Propia):** `Hardware/TacomaAlarm-PCB-v1/`
+  - [`DISENO_ELECTRICO_V1.md`](./Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md) — Manual eléctrico completo, diagrama por bloques y guía JLCPCB PCBA / soldadura manual.
+  - [`TacomaAlarm-Core-v1.kicad_pro`](./Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pro) y [`TacomaAlarm-Core-v1.kicad_pcb`](./Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pcb) (`100 × 98 mm`, 2 capas, `NodeMCU ESP-32S V1.1` a `22.86 mm`).
+  - [`BOM_JLCPCB.csv`](./Hardware/TacomaAlarm-PCB-v1/BOM_JLCPCB.csv), [`CPL_JLCPCB.csv`](./Hardware/TacomaAlarm-PCB-v1/CPL_JLCPCB.csv), [`TacomaAlarm-Core-v1-layout.svg`](./Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1-layout.svg) y [`VERIFICACION_ERC_DRC.txt`](./Hardware/TacomaAlarm-PCB-v1/VERIFICACION_ERC_DRC.txt) (`PASS`).
+- **APKs personalizadas compiladas y firmadas (locales, excluidas de Git):**
+  - `TacomaAlarm-v1.0.apk` (`20,871,159` bytes — primera versión verificada en campo)
+  - `TacomaAlarm-v1.1.apk` (`20,883,447` bytes — `versionCode 2`, estilo NovaDomos + macros G24 SE + Autoinducción opcional `0xE0`)
+  - `TacomaAlarm-v1.1.1.apk` (`20,883,447` bytes — `versionCode 3`, contraste corregido en interruptores `Switch`, secuencia `B1→B2` sin impacto/puertas y aviso de 10 destellos en Buscador)
+  - `TacomaAlarm-v1.3.0.apk` (`versionCode 9`, soporte multi-vehículo con **Perfiles de Vehículos**, generador de **ID RF aleatorio** en *Ajustes*, campo editable de **Año** en la placa grabada, selector rápido en barra superior cuando hay ≥ 2 autos y **guía de emparejamiento de nuevas alarmas BLE compatibles** en *Manual*)
 
 ### Contexto confirmado del usuario (2026-11-27)
 - **Vehículo principal:** Toyota Tacoma 1997 (color **Verde**, placa **`ES 11839`**, VIN **`4TANL427VZ276252`**, propietario **Luis Navarro**).
@@ -41,9 +41,9 @@
 - **Funciones cableadas y verificadas en campo:** Seguros eléctricos, corte/desconexión de motor al armar alarma, destello de luces laterales al activar/desactivar, y **Botón 3 (`*`) confirmado como `0x10`** (armado/desarmado silencioso `0x10 → 0x80` / `0x10 → 0x40` funcionando correctamente en pruebas reales).
 - **Código de Identidad Telefónico activo (`phone_identity`):** `677C897F03` (mantenido por defecto; ahora soporta perfiles multi-vehículo con generador de ID aleatorio).
 - **Teléfono objetivo:** Samsung Galaxy S26 (Android 16 / API 36, `arm64-v8a`).
-- **Hardware disponible y especificaciones confirmadas para Fase 2:** [`20261127_151436.jpg`](file:///D:/Proyectos/Active/Car%20Alarm/20261127_151436.jpg) y reverso [`CM261127-170548001.jpg`](file:///D:/Proyectos/Active/Car%20Alarm/CM261127-170548001.jpg) — **`NodeMCU ESP-32S V1.1` de 38 pines** (`ESP-WROOM-32`, USB-C, puente `CP2102`, `AMS1117-3.3`, **ancho entre hileras `22.86 mm` / `0.900"`**). Modalidad confirmada: **PCB híbrida dual** (apta para **PCBA SMD en JLCPCB** con encapsulados grandes `0805`/`SOIC`/`SOP-4` y también **soldable a mano en casa**).
+- **Hardware disponible y especificaciones confirmadas para Fase 2:** [`20261127_151436.jpg`](./20261127_151436.jpg) y reverso [`CM261127-170548001.jpg`](./CM261127-170548001.jpg) — **`NodeMCU ESP-32S V1.1` de 38 pines** (`ESP-WROOM-32`, USB-C, puente `CP2102`, `AMS1117-3.3`, **ancho entre hileras `22.86 mm` / `0.900"`**). Modalidad confirmada: **PCB híbrida dual** (apta para **PCBA SMD en JLCPCB** con encapsulados grandes `0805`/`SOIC`/`SOP-4` y también **soldable a mano en casa**).
 - **Nota crítica de compilación (.NET 10 for Android):** Antes de generar APKs Release finales, limpiar `TacomaAlarm.Android\obj\Release` y `TacomaAlarm.Android\bin\Release` y compilar con `--no-incremental`. La compilación incremental puede truncar `lib/arm64-v8a/libxamarin-app.so` (`746 KB` en vez de `~1.05 MB`) provocando cierre al iniciar.
-- **Estrategia:** Fase 1 cerrada en `TacomaAlarm-v1.3.0.apk` (`versionCode 9`, `20,903,927` bytes) con la misma llave de firma `tacoma-release.keystore`; Fase 2 (**ESP32 + PCB propia**) queda pausada y documentada en [`DISENO_ESP32_FASE2.md`](file:///D:/Proyectos/Active/Car%20Alarm/DISENO_ESP32_FASE2.md).
+- **Estrategia:** Fase 1 cerrada en `TacomaAlarm-v1.3.0.apk` (`versionCode 9`, `20,903,927` bytes) con la misma llave de firma `tacoma-release.keystore`; Fase 2 (**ESP32 + PCB propia**) queda pausada y documentada en [`DISENO_ESP32_FASE2.md`](./DISENO_ESP32_FASE2.md).
 
 ---
 
@@ -72,14 +72,14 @@
 
 ---
 
-## 4. Entorno detectado en la PC
+## 4. Entorno verificado en la PC actual
 
-- **Herramientas instaladas y verificadas:**
-  - `.NET 10 SDK` (`10.0.303`) con workload `android` (`36.1.43`)
-  - **Android SDK** ya instalado por Visual Studio en `C:\Program Files (x86)\Android\android-sdk` (`android-36`, `build-tools 36.0.0`, `platform-tools` / `adb`)
-  - Python 3.11 (`C:\Users\lnava\AppData\Local\Programs\Python\Python311\python.exe`)
-  - JDK 11 (`java` / `javac` / `keytool` en `C:\Program Files\Microsoft\jdk-11.0.31.11-hotspot\bin\`)
-  - Node.js y npm (`C:\Program Files\nodejs\`)
+- **Herramientas instaladas y verificadas (2026-12-10):**
+  - `.NET SDK` (`10.0.405` y `11.0.101`) con workload `android` (`37.2.31/11.0.100`)
+  - **Android SDK** de Visual Studio en `C:\Program Files (x86)\Android\android-sdk` (`android-36`, `android-37.0`, `build-tools 37.0.0`, configurado como ruta por defecto en `TacomaAlarm.Android.csproj`)
+  - Python `3.11.9`
+  - Microsoft OpenJDK 17 (`JAVA_HOME`)
+  - KiCad (opcional; solo requerido para editar `TacomaAlarm-Core-v1.kicad_pcb`)
 
 ---
 
@@ -124,8 +124,8 @@ Sumar un ESP32 en el vehículo conectado por **BLE GATT bidireccional** con la m
 ## 6. Estado actual y próximos pasos al retomar
 
 1. **Fase 1 (APK Android) — Cerrada en `v1.3.0`:**
-   - Última APK estable, firmada y verificada: [`TacomaAlarm-v1.3.0.apk`](file:///D:/Proyectos/Active/Car%20Alarm/TacomaAlarm-v1.3.0.apk) (`20,903,927` bytes, `versionCode 9`, `20/20` pruebas unitarias BLE aprobadas).
+   - Última APK estable, firmada y verificada: `TacomaAlarm-v1.3.0.apk` (`20,903,927` bytes, `versionCode 9`, `20/20` pruebas BLE aprobadas).
    - Si en el futuro se compilan nuevas versiones, mantener siempre limpieza previa de `obj/Release` y `bin/Release` + `--no-incremental`.
-2. **Fase 2 (ESP32 + PCB Propia) — Diseño KiCad v1.0 generado:**
-   - Paquete completo generado y verificado (`PASS`) en [`Hardware\TacomaAlarm-PCB-v1`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md) para tu **`NodeMCU ESP-32S V1.1`** (`38 pines`, `22.86 mm`).
-   - Siguiente paso práctico: abrir [`TacomaAlarm-Core-v1.kicad_pcb`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pcb) en KiCad 8/9 para completar el rutado fino de señales y exportar Gerbers a JLCPCB (PCBA + THT en casa), y medir con multímetro en la Tacoma la polaridad/corriente de los cables de seguros (`Verde`/`Azul`).
+2. **Fase 2 (ESP32 + PCB Propia) — Diseño KiCad v1.1 generado:**
+   - Paquete completo generado y verificado (`PASS`, `0 errores DRC`) en [`Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md`](./Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md) para tu **`NodeMCU ESP-32S V1.1`** (`38 pines`, `22.86 mm`).
+   - Siguiente paso práctico: revisar [`TacomaAlarm-Core-v1.kicad_pcb`](./Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pcb) en KiCad 10+ si se requieren cambios o enviar directamente el paquete `JLCPCB_Produccion/` a cotización, y medir con multímetro en la Tacoma la polaridad/corriente de los cables de seguros (`Verde`/`Azul`).

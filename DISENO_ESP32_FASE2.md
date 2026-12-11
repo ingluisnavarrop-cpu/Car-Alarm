@@ -1,7 +1,7 @@
 # Diseño Técnico Fase 2: Integración ESP32 ("Co-piloto" Bidireccional)
 
 > Documento de arquitectura para la Fase 2 del proyecto **Tacoma '97 Car Alarm**, diseñado para convivir de forma segura (*fail-safe*) con la alarma **Genius Serie 2B / 4 Botones G24 SE V3** (`AlarmaSerie2B_4bot_Se_V3.pdf`) y la app Android **TacomaAlarm** (`com.tacoma97.caralarm`, actualmente en **`v1.3.0`**, `versionCode 9`).
-> **Estado actual (2026-11-27):** Diseño PCB v1.0 (`TacomaAlarm Core v1.0`) **generado y verificado** en [`Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md).
+> **Estado actual:** Diseño PCB v1.1 (`TacomaAlarm Core v1.1`) **generado y verificado** en [`Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md`](./Hardware/TacomaAlarm-PCB-v1/DISENO_ELECTRICO_V1.md).
 
 ---
 
@@ -117,7 +117,7 @@ A diferencia de la Fase 1 (código fijo RF sobre Canal 37), el enlace **Galaxy S
 - **UI NovaDomos unificada:**
   - Tarjeta superior de la Tacoma con estado real en vivo (puertas, cofre, ignición, voltaje `V`, `RSSI` y temperatura).
   - Accesos dedicados **"Cerrar Solo Seguros"** y **"Abrir Solo Seguros"** sin armar la alarma.
-- **Modo Dual Automático:** cuando la ESP32 no esté conectada o se encuentre fuera de rango GATT, los comandos principales mantienen respaldo completo vía transmisión directa BLE `0xFFF0` (`BleTransmitter`, ver [PROTOCOLO_BLE.md](file:///D:/Proyectos/Active/Car%20Alarm/PROTOCOLO_BLE.md)).
+- **Modo Dual Automático:** cuando la ESP32 no esté conectada o se encuentre fuera de rango GATT, los comandos principales mantienen respaldo completo vía transmisión directa BLE `0xFFF0` (`BleTransmitter`, ver [PROTOCOLO_BLE.md](./PROTOCOLO_BLE.md)).
 
 ---
 
@@ -134,7 +134,7 @@ A diferencia de la Fase 1 (código fijo RF sobre Canal 37), el enlace **Galaxy S
 
 ## 8. Placa disponible y Arquitectura PCB Propia v1.0 (`TacomaAlarm Core`)
 
-- **Placa base confirmada ([`20261127_151436.jpg`](file:///D:/Proyectos/Active/Car%20Alarm/20261127_151436.jpg) y reverso [`CM261127-170548001.jpg`](file:///D:/Proyectos/Active/Car%20Alarm/CM261127-170548001.jpg)):** **`NodeMCU ESP-32S V1.1`** de 38 pines (19 por lado, paso `2.54 mm`, **ancho entre filas confirmado `22.86 mm` / `0.900"`**, módulo `ESP-WROOM-32`, USB-C + puente Silicon Labs `CP2102` + regulador `AMS1117-3.3` + botones `EN` / `IO0`).
+- **Placa base confirmada ([`20261127_151436.jpg`](./20261127_151436.jpg) y reverso [`CM261127-170548001.jpg`](./CM261127-170548001.jpg)):** **`NodeMCU ESP-32S V1.1`** de 38 pines (19 por lado, paso `2.54 mm`, **ancho entre filas confirmado `22.86 mm` / `0.900"`**, módulo `ESP-WROOM-32`, USB-C + puente Silicon Labs `CP2102` + regulador `AMS1117-3.3` + botones `EN` / `IO0`).
 - **Formato confirmado:** PCB *Carrier* híbrida de 2 capas (`~85 × 65 mm`) compatible tanto con **PCBA ensamblado en JLCPCB** (SMDs grandes `0805` / `SOIC-16` / `SOP-4` / `SMB` categoría *Basic*) como con **soldadura manual en casa**, más zócalos hembra `2×19` (`22.86 mm`), 4 relés `5 V` y borneras automotrices `5.08 mm` etiquetadas con los colores del ramal Genius G24 SE.
 
 ### Pinout exacto verificado en `CM261127-170548001.jpg` (vista superior, antena arriba / USB-C abajo)

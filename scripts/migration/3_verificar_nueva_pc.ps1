@@ -46,19 +46,41 @@ if ($dotnetCmd) {
     Add-Result ".NET 10 + Android" "FAIL" "dotnet no encontrado en PATH"
 }
 
-# 2. Android SDK y Java
-$androidSdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "C:\Program Files (x86)\Android\android-sdk", (Join-Path $env:LOCALAPPDATA "Android\Sdk")) |
-    Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path $_) } | Select-Object -First 1
-if ($androidSdk) { Add-Result "Android SDK" "PASS" $androidSdk } else { Add-Result "Android SDK" "WARN" "No detectado en rutas estandar" }
+# 2. Android SDK (API 36+) y Java
+$sdkCandidates = @(
+    "C:\Program Files (x86)\Android\android-sdk",
+    $env:ANDROID_HOME,
+    $env:ANDROID_SDK_ROOT,
+    (Join-Path $env:LOCALAPPDATA "Android\Sdk")
+) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path $_) } | Select-Object -Unique
+
+$androidSdkApi36 = $sdkCandidates | Where-Object { Test-Path (Join-Path $_ "platforms\android-36") } | Select-Object -First 1
+if ($androidSdkApi36) {
+    Add-Result "Android SDK (API 36)" "PASS" $androidSdkApi36
+} elseif ($sdkCandidates) {
+    Add-Result "Android SDK (API 36)" "WARN" "Detectado ($($sdkCandidates[0])) pero falta platforms\android-36"
+} else {
+    Add-Result "Android SDK (API 36)" "FAIL" "No detectado en rutas estandar"
+}
 
 $javaHome = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { [Environment]::GetEnvironmentVariable("JAVA_HOME", "User") }
 if ($javaHome -and (Test-Path $javaHome)) { Add-Result "Java / JAVA_HOME" "PASS" $javaHome } else { Add-Result "Java / JAVA_HOME" "FAIL" "Falta JAVA_HOME valido" }
 
-# 3. Python 3 (opcional para protocol_reference.py)
+# 3. Python 3 + verificador protocol_reference.py
 $pyCmd = Get-Command python -ErrorAction SilentlyContinue
 if ($pyCmd) {
     $pyVer = (& python --version 2>&1)
-    Add-Result "Python" "PASS" "$pyVer"
+    $pyRef = Join-Path $repoRoot "protocol_reference.py"
+    if (Test-Path $pyRef) {
+        $pyOut = & python $pyRef 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Add-Result "Python + protocol_reference" "PASS" "$pyVer - vectores OK"
+        } else {
+            Add-Result "Python + protocol_reference" "FAIL" "$pyVer - fallo protocol_reference.py (exit $LASTEXITCODE)"
+        }
+    } else {
+        Add-Result "Python" "PASS" "$pyVer"
+    }
 } else {
     Add-Result "Python" "WARN" "python no encontrado (opcional para protocol_reference.py)"
 }
@@ -79,17 +101,17 @@ if (Test-Path $ksPath) {
 $gerberPath = Join-Path $repoRoot "Hardware\TacomaAlarm-PCB-v1\JLCPCB_Produccion\TacomaAlarm-Core-v1.1-Gerbers.zip"
 if (Test-Path $gerberPath) { Add-Result "Hardware PCB/Gerbers" "PASS" "Carpeta Hardware y Gerbers presentes" } else { Add-Result "Hardware PCB/Gerbers" "WARN" "Falta ZIP Gerbers" }
 
-# 5. Pruebas unitarias
+# 5. Pruebas del protocolo BLE (proyecto de consola OutputType=Exe: usar dotnet run, NO dotnet test)
 $testsProj = Join-Path $repoRoot "TacomaAlarm.Tests\TacomaAlarm.Tests.csproj"
-$testOut = & dotnet test $testsProj --nologo 2>&1
+$testOut = & dotnet run --project $testsProj --nologo 2>&1
 if ($LASTEXITCODE -eq 0) {
-    $sum = ($testOut | Select-String -Pattern 'Correctas|Passed!' | Select-Object -Last 1)
-    Add-Result "Pruebas Unitarias BLE" "PASS" ("$sum".Trim())
+    $sum = ($testOut | Select-String -Pattern 'OK:' | Select-Object -Last 1)
+    Add-Result "Pruebas BLE (dotnet run)" "PASS" ("$sum".Trim())
 } else {
-    Add-Result "Pruebas Unitarias BLE" "FAIL" "Fallo dotnet test (exit $LASTEXITCODE)"
+    Add-Result "Pruebas BLE (dotnet run)" "FAIL" "Fallo dotnet run TacomaAlarm.Tests (exit $LASTEXITCODE)"
 }
 
-# 6. Compilacion Release Android (--no-incremental)
+# 6. Compilacion Release Android (--no-incremental) + verificacion libxamarin-app.so
 if ($SkipAndroidBuild) {
     Add-Result "Build Android Release" "SKIP" "Omitido por parametro -SkipAndroidBuild"
 } else {
@@ -97,7 +119,21 @@ if ($SkipAndroidBuild) {
     Remove-Item (Join-Path $repoRoot "TacomaAlarm.Android\bin\Release"), (Join-Path $repoRoot "TacomaAlarm.Android\obj\Release") -Recurse -Force -ErrorAction SilentlyContinue
     & dotnet build $androidProj -c Release --no-incremental --nologo | Out-Null
     if ($LASTEXITCODE -eq 0) {
-        Add-Result "Build Android Release" "PASS" "Compilado con --no-incremental sin errores"
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $signedApk = Get-ChildItem (Join-Path $repoRoot "TacomaAlarm.Android\bin\Release") -Recurse -Filter "*-Signed.apk" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($signedApk) {
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($signedApk.FullName)
+            $soEntry = $zip.Entries | Where-Object { $_.FullName -like "*lib/arm64-v8a/libxamarin-app.so" } | Select-Object -First 1
+            $soBytes = if ($soEntry) { $soEntry.Length } else { 0 }
+            $zip.Dispose()
+            if ($soBytes -ge 900000) {
+                Add-Result "Build Android Release" "PASS" "APK firmado ($([math]::Round($signedApk.Length/1MB, 2)) MB), libxamarin-app.so=$([math]::Round($soBytes/1KB, 0)) KB"
+            } else {
+                Add-Result "Build Android Release" "FAIL" "libxamarin-app.so truncado o ausente ($soBytes bytes)"
+            }
+        } else {
+            Add-Result "Build Android Release" "WARN" "Compilo OK pero no se encontro *-Signed.apk"
+        }
     } else {
         Add-Result "Build Android Release" "FAIL" "Fallo dotnet build Release Android (exit $LASTEXITCODE)"
     }

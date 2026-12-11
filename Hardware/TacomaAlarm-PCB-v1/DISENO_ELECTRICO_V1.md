@@ -8,15 +8,15 @@
 
 | Archivo | Propósito |
 | :--- | :--- |
-| [`TacomaAlarm-Core-v1.kicad_pro`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pro) | Proyecto KiCad 10 con reglas de diseño (`Default` `0.30 mm`, `Power3V3` `0.40 mm`, `Power` `0.60 mm`, `Relay` `1.00 mm`). |
-| [`TacomaAlarm-Core-v1.kicad_pcb`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pcb) | Placa PCB 2 capas (`100.0 × 98.0 mm`), 4 barrenos M3, keepout antena BLE, plano GND `B.Cu`, huellas oficiales KiCad 10 + modelos 3D STEP y **583 pistas / 47 vías (100 % enrutada)**. |
-| [`preview_3d_v1.1.png`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/preview_3d_v1.1.png) | Render 3D oficial generado por KiCad 10 con todos los conectores, relés, portafusible e inductores montados. |
-| [`kicad_drc_report.json`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/kicad_drc_report.json) | Reporte oficial `kicad-cli pcb drc`: **`0 errores`, `0 advertencias`, `0 objetos sin conectar`**. |
-| [`TacomaAlarm-Core-v1-layout.svg`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1-layout.svg) | Vista previa vectorial a escala (`1 mm = 10 px`) con pistas y huellas. |
-| [`BOM_JLCPCB.csv`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/BOM_JLCPCB.csv) | Lista de materiales oficial en formato JLCPCB con códigos LCSC reales. |
-| [`CPL_JLCPCB.csv`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/CPL_JLCPCB.csv) | Archivo Pick-and-Place (`Mid X / Mid Y / Rotation`) para ensamble SMD en fábrica (PCBA). |
-| [`VERIFICACION_ERC_DRC.txt`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/VERIFICACION_ERC_DRC.txt) | Reporte automático del generador (`RESULTADO GENERADOR: PASS`). |
-| [`generate_kicad_project.py`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/generate_kicad_project.py) | Script generador determinista usando API nativa de KiCad 10 (`pcbnew`) + FreeRouting CLI 2.6.0. |
+| [`TacomaAlarm-Core-v1.kicad_pro`](./TacomaAlarm-Core-v1.kicad_pro) | Proyecto KiCad 10 con reglas de diseño (`Default` `0.30 mm`, `Power3V3` `0.40 mm`, `Power` `0.60 mm`, `Relay` `1.00 mm`). |
+| [`TacomaAlarm-Core-v1.kicad_pcb`](./TacomaAlarm-Core-v1.kicad_pcb) | Placa PCB 2 capas (`100.0 × 98.0 mm`), 4 barrenos M3, keepout antena BLE, plano GND `B.Cu`, huellas oficiales KiCad 10 + modelos 3D STEP y **583 pistas / 47 vías (100 % enrutada)**. |
+| [`preview_3d_v1.1.png`](./preview_3d_v1.1.png) | Render 3D oficial generado por KiCad 10 con todos los conectores, relés, portafusible e inductores montados. |
+| [`kicad_drc_report.json`](./kicad_drc_report.json) | Reporte oficial `kicad-cli pcb drc`: **`0 errores`, `0 advertencias`, `0 objetos sin conectar`**. |
+| [`TacomaAlarm-Core-v1-layout.svg`](./TacomaAlarm-Core-v1-layout.svg) | Vista previa vectorial a escala (`1 mm = 10 px`) con pistas y huellas. |
+| [`BOM_JLCPCB.csv`](./BOM_JLCPCB.csv) | Lista de materiales oficial en formato JLCPCB con códigos LCSC reales. |
+| [`CPL_JLCPCB.csv`](./CPL_JLCPCB.csv) | Archivo Pick-and-Place (`Mid X / Mid Y / Rotation`) para ensamble SMD en fábrica (PCBA). |
+| [`VERIFICACION_ERC_DRC.txt`](./VERIFICACION_ERC_DRC.txt) | Reporte automático del generador (`RESULTADO GENERADOR: PASS`). |
+| [`generate_kicad_project.py`](./generate_kicad_project.py) | Script generador determinista usando API nativa de KiCad 10 (`pcbnew`) + FreeRouting CLI 2.6.0. |
 
 ---
 
@@ -79,11 +79,11 @@ J_PWR.1 (+12V ROJO) ──► F1 (2A Mini-Blade) ──► D1 (SS34) ──┬�
 ## 4. Cómo fabricar y ensamblar (2 rutas posibles)
 
 ### Ruta A — Híbrida recomendada (SMD ensamblado en JLCPCB + THT en casa)
-1. Abre [`TacomaAlarm-Core-v1.kicad_pcb`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/TacomaAlarm-Core-v1.kicad_pcb) en **KiCad 10.0** (ya verificada con **0 errores, 0 advertencias y 0 sin conectar** en DRC) si quieres inspeccionarla en 2D o `Alt+3`.
+1. Abre [`TacomaAlarm-Core-v1.kicad_pcb`](./TacomaAlarm-Core-v1.kicad_pcb) en **KiCad 10.0** (ya verificada con **0 errores, 0 advertencias y 0 sin conectar** en DRC) si quieres inspeccionarla en 2D o `Alt+3`.
 2. Exporta Gerbers (`F.Cu, B.Cu, F.Mask, B.Mask, F.SilkS, B.SilkS, Edge.Cuts`) + Drill (`.drl`).
 3. En **JLCPCB.com**, sube el `.zip` de Gerbers (`100.0 × 98.0 mm`, 2 capas = **\$2 USD** por 5 placas), activa **PCB Assembly (PCBA)** en cara **Top** y sube:
-   - [`BOM_JLCPCB.csv`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/BOM_JLCPCB.csv)
-   - [`CPL_JLCPCB.csv`](file:///D:/Proyectos/Active/Car%20Alarm/Hardware/TacomaAlarm-PCB-v1/CPL_JLCPCB.csv)
+   - [`BOM_JLCPCB.csv`](./BOM_JLCPCB.csv)
+   - [`CPL_JLCPCB.csv`](./CPL_JLCPCB.csv)
 4. En el paso de revisión de BOM de JLCPCB, **desmarca** las piezas `THT_*` (zócalos, relés, portafusible, capacitores grandes, inductor, borneras y JST) para que **JLCPCB solo suelde los SMDs** (`U1..U8`, `D1..D10`, `R1..R19`, `C2/C4/C5`, `LED1`).
 5. Al recibir las tarjetas, solo sueldas en casa con cautín común los zócalos hembra `1×19`, los 4 relés `SRD-05VDC-SL-C`, `F1`, `L1`, `C1/C3`, los JST-XH y las borneras enchufables `5.08 mm`, e insertas tu **`NodeMCU ESP-32S V1.1`**.
 

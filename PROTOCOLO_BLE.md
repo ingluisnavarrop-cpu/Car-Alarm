@@ -1,6 +1,6 @@
 # Especificación Técnica del Protocolo BLE: `CarAlarm.apk`
 
-> Documentación completa extraída del bytecode Dalvik (`classes.dex`) de [`CarAlarm.apk`](file:///d:/Proyectos/Active/Car%20Alarm/CarAlarm.apk) (`com.steelmate.appcontrol` / `com.zdun.appcontrol`, versión `1.1.1`, `targetSdkVersion 26`).
+> Documentación completa extraída del bytecode Dalvik (`classes.dex`) de `CarAlarm.apk` (`com.steelmate.appcontrol` / `com.zdun.appcontrol`, versión `1.1.1`, `targetSdkVersion 26`).
 
 ---
 
