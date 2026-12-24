@@ -1246,7 +1246,10 @@ def build_board(specs: list[CompSpec]) -> tuple[pcbnew.BOARD, list[str], bool]:
     check(not collisions, f"Cero colisiones entre huellas reales KiCad ({collisions})")
 
     # Etiquetas serigrafía limpias y sin choques con huellas
-    add_silk_text(board, "TACOMA ALARM CORE v1.3", 21.4, 93.2, size=1.1, thickness=0.2)
+    add_silk_text(board, "TACOMA ALARM CORE v1.3", 21.4, 92.4, size=1.1, thickness=0.2)
+    add_silk_text(board, "BY ING. LUIS NAVARRO", 21.4, 95.4, size=0.95, thickness=0.17)
+    add_silk_text(board, "TACOMA '97", 21.4, 34.0, size=1.5, thickness=0.26, layer=pcbnew.B_SilkS)
+    add_silk_text(board, "ING. LUIS NAVARRO", 21.4, 38.5, size=1.1, thickness=0.20, layer=pcbnew.B_SilkS)
     add_silk_text(board, "USB-C LIBRE", 21.4, 72.0, size=0.95, thickness=0.16)
     add_silk_text(board, "ANTENNA KEEPOUT", 21.4, 5.5, size=1.0, thickness=0.18)
     add_silk_text(board, "+12V  GND", 43.0, 1.1, size=0.82, thickness=0.14)
