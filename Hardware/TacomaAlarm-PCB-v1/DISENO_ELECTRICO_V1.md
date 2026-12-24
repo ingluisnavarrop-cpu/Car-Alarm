@@ -1,6 +1,7 @@
-# Diseño Eléctrico y Guía de Fabricación: `TacomaAlarm Core v1.1`
+# Diseño Eléctrico y Guía de Fabricación: `TacomaAlarm Core v1.3`
 
-> Placa *Carrier* Automotriz Híbrida (`100.0 × 98.0 mm`, 2 capas, dentro del nivel promocional `≤ 100 × 100 mm`) con huellas oficiales y modelos 3D STEP de **KiCad 10.0.8**, enrutada al **100 %** con **FreeRouting CLI 2.6.0**, diseñada para **`NodeMCU ESP-32S V1.1`** (38 pines, paso `2.54 mm`, ancho confirmado **`22.86 mm`**), compatible en paralelo (*Co-piloto* fail-safe) con la alarma **Genius Serie 2B / G24 SE V3** de la **Toyota Tacoma 1997** y expandible a Nivel 3 (4G/GPS + OBD-II K-Line).
+> Placa *Carrier* Automotriz Híbrida (`100.0 × 98.0 mm`, 2 capas, dentro del nivel promocional `≤ 100 × 100 mm`) con huellas oficiales y modelos 3D STEP de **KiCad 10.0.9**, enrutada al **100 %** con **FreeRouting CLI 2.6.0**, diseñada para **`NodeMCU ESP-32S V1.1`** (38 pines, paso `2.54 mm`, ancho confirmado **`22.86 mm`**), compatible en paralelo (*Co-piloto* fail-safe) con la alarma **Genius Serie 2B / G24 SE V3** de la **Toyota Tacoma 1997** y expandible a Nivel 3 (4G/GPS + OBD-II K-Line).
+> **Historial v1.2–v1.3 (auditoría automotriz previa a fabricación):** corregido pinout `XL1509-5.0E1` (`Pin 3 = FB/+5V`, `Pin 4 = ON/OFF=GND`), relés monoestables `SRD-05VDC-SL-C` (`C35449`), optos mini-SOP-4 `EL357N(C)(TA)-G` (`C29981`), jumper `J_5V` de aislamiento USB-C, resistencias `R3..R8` a `3.3 kΩ`, `D4` cambiado a diodo clamp baja fuga `1N4148W` hacia `+3V3` (cero deriva térmica en cabina), `C3` unificado a `470 µF 35V` (`C47888`, datasheet `XL1509`), pistas `Power` ampliadas a `1.00 mm`, pistas `Relay` a `1.50 mm`, vías GND dedicadas (`0.8/0.4 mm`) en `D2` TVS / `D3` / `U1` térmico y BOM optimizado a **24 líneas únicas**.
 
 ---
 
@@ -8,9 +9,9 @@
 
 | Archivo | Propósito |
 | :--- | :--- |
-| [`TacomaAlarm-Core-v1.kicad_pro`](./TacomaAlarm-Core-v1.kicad_pro) | Proyecto KiCad 10 con reglas de diseño (`Default` `0.30 mm`, `Power3V3` `0.40 mm`, `Power` `0.60 mm`, `Relay` `1.00 mm`). |
-| [`TacomaAlarm-Core-v1.kicad_pcb`](./TacomaAlarm-Core-v1.kicad_pcb) | Placa PCB 2 capas (`100.0 × 98.0 mm`), 4 barrenos M3, keepout antena BLE, plano GND `B.Cu`, huellas oficiales KiCad 10 + modelos 3D STEP y **583 pistas / 47 vías (100 % enrutada)**. |
-| [`preview_3d_v1.1.png`](./preview_3d_v1.1.png) | Render 3D oficial generado por KiCad 10 con todos los conectores, relés, portafusible e inductores montados. |
+| [`TacomaAlarm-Core-v1.kicad_pro`](./TacomaAlarm-Core-v1.kicad_pro) | Proyecto KiCad 10 con reglas de diseño (`Default` `0.30 mm`, `Power3V3` `0.40 mm`, `Power` `1.00 mm`, `Relay` `1.50 mm`). |
+| [`TacomaAlarm-Core-v1.kicad_pcb`](./TacomaAlarm-Core-v1.kicad_pcb) | Placa PCB 2 capas (`100.0 × 98.0 mm`), 4 barrenos M3, keepout antena BLE, plano GND `B.Cu`, huellas oficiales KiCad 10 + modelos 3D STEP y enrutado al **100 %**. |
+| [`preview_3d_v1.3.png`](./preview_3d_v1.3.png) | Render 3D oficial generado por KiCad 10 con todos los conectores, relés, portafusible e inductor montados. |
 | [`kicad_drc_report.json`](./kicad_drc_report.json) | Reporte oficial `kicad-cli pcb drc`: **`0 errores`, `0 advertencias`, `0 objetos sin conectar`**. |
 | [`TacomaAlarm-Core-v1-layout.svg`](./TacomaAlarm-Core-v1-layout.svg) | Vista previa vectorial a escala (`1 mm = 10 px`) con pistas y huellas. |
 | [`BOM_JLCPCB.csv`](./BOM_JLCPCB.csv) | Lista de materiales oficial en formato JLCPCB con códigos LCSC reales. |
@@ -26,21 +27,25 @@
 ```text
 J_PWR.1 (+12V ROJO) ──► F1 (2A Mini-Blade) ──► D1 (SS34) ──┬──► D2 (SMBJ18A TVS) ──► GND
                                                            ├──► C1 (470uF/35V) + C2 (100nF) ──► GND
-                                                           ├──► U1 (XL1509-5.0E1) Pin1 (VIN)
-                                                           │      Pin2 (SW) ──► L1 (47uH 3.3A SMD) ──┬──► +5V ──► C3 (220uF) + C4 (100nF)
-                                                           │                                         └──► Pin4 (FB) + J_ESP_L.19 (+5V)
+                                                           ├──► U1 (XL1509-5.0E1) Pin1 (VIN), Pin4 (ON/OFF -> GND)
+                                                           │      Pin2 (SW) ──► L1 (47uH 3.3A SMD) ──┬──► +5V ──► C3 (470uF/35V) + C4 (100nF)
+                                                           │                                         ├──► Pin3 (FB)
+                                                           │                                         └──► J_5V (Jumper) ──► J_ESP_L.19 (ESP_5V)
                                                            │                  D3 (SS34)
-                                                           └──► R1 (100k) ──┬──► R2 (22k) + C5 (100nF) + D4 (Zener 3.3V) ──► GND
+                                                           └──► R1 (100k) ──┬──► R2 (22k) + C5 (100nF) ──► GND
+                                                                            ├──► D4 (1N4148W clamp) ──► +3V3
                                                                             └──► ADC_VBAT (GPIO36 / SVP)
 ```
-- **Divisor de voltaje:** $V_{ADC} = V_{BAT} \times \frac{22}{100 + 22} = 0.1803 \times V_{BAT}$. A `14.4 V` del alternador entrega `2.60 V` limpios (rango seguro hasta `18.2 V`, protegido por `D4` `BZT52C3V3`).
+- **Divisor de voltaje:** $V_{ADC} = V_{BAT} \times \frac{22}{100 + 22} = 0.1803 \times V_{BAT}$. A `14.4 V` del alternador entrega `2.60 V` limpios. `D4` (`1N4148W` hacia `+3V3`) protege contra sobretensión sin la deriva térmica por fuga de un Zener de `3.3 V` en cabina caliente (`60–85 °C`).
+- **Aislamiento USB-C (`J_5V`):** Quita el jumper `J_5V` al programar/depurar la NodeMCU por USB-C en banco (sin 12 V) para evitar retroalimentar el Buck `XL1509` y las bobinas de relés; déjalo puesto para operación normal en la camioneta.
 
-### 2.2 Entradas `12 V` Optoaisladas (`U2..U7` · `EL817S`) + Jumper Polaridad Puertas (`J_DOOR`)
-- **Activas por `+12 V` (`U2` Ignición Amarillo, `U6` Sirena Marrón):** `Cable → 2.2 kΩ → Anodo EL817`; `Cátodo → GND`.
-- **Activas por masa `-` (`U4` Cofre Azul/Negro, `U5` Corte Naranja, `U7` Aux IN6):** `+12V_PROT → 2.2 kΩ → Anodo EL817`; `Cátodo → Cable`.
-- **Puertas seleccionables (`U3` + `J_DOOR` 2×3):**
-  - **2 jumpers a la IZQUIERDA (`1-2` y `4-5`):** Disparo negativo `-` *(valor de fábrica Genius J3)*.
-  - **2 jumpers a la DERECHA (`2-3` y `5-6`):** Disparo positivo `+`.
+### 2.2 Entradas `12 V` Optoaisladas (`U2..U7` · `EL357N`) + Jumper Polaridad Puertas (`J_DOOR`)
+- **Activas por `+12 V` (`U2` Ignición Amarillo, `U6` Sirena Marrón):** `Cable → 3.3 kΩ → Ánodo EL357N`; `Cátodo → GND`.
+- **Activas por masa `-` (`U4` Cofre Azul/Negro, `U5` Corte Naranja, `U7` Aux IN6):** `+12V_PROT → 3.3 kΩ → Ánodo EL357N`; `Cátodo → Cable`.
+- **Puertas seleccionables (`U3` + `J_DOOR` 2×3, jumpers HORIZONTALES únicamente):**
+  - **2 jumpers a la IZQUIERDA (`1-3` y `2-4`):** Disparo negativo `-` *(valor de fábrica Genius J3)*.
+  - **2 jumpers a la DERECHA (`3-5` y `4-6`):** Disparo positivo `+`.
+  - ⚠️ **Nunca colocar jumpers verticales** en `J_DOOR` (`1-2` uniría `+12V_PROT` directo al cable de puertas).
 - **Protección:** Diodo `1N4148W` en antiparalelo (`D5..D10`) en cada entrada + pull-up externo `10 kΩ` a `+3V3` (`R9..R14`, indispensable para `GPIO34/35/39` que no tienen pull-up interno).
 
 ### 2.3 Salidas de Potencia (`U8` `ULN2003ADR` + Relés `K1..K4`)

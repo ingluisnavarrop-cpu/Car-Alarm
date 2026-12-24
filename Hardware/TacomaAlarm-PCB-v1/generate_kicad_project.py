@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generador completo y auto-ruteador 2 capas con KiCad 10 (pcbnew API) para:
-  TacomaAlarm Core v1.1 (100 x 98 mm, 2 capas + plano GND)
+  TacomaAlarm Core v1.3 (100 x 98 mm, 2 capas + plano GND)
   Placa base: NodeMCU ESP-32S V1.1 (38 pines, paso 2.54 mm, ancho 22.86 mm)
 
 Genera en la carpeta actual:
@@ -23,6 +23,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 
 try:
@@ -80,6 +81,7 @@ NET_NAMES = [
     "+12V_FUSED",
     "+12V_PROT",
     "+5V",
+    "ESP_5V",
     "+3V3",
     "GND",
     "SW_NODE",
@@ -179,7 +181,7 @@ def build_specs() -> list[CompSpec]:
         "+3V3", "", "ADC_VBAT", "IN_IGN_39", "IN_DOOR_34",
         "IN_HOOD_35", "IN_ARM_32", "IN_SIREN_33", "IN_AUX_25", "OUT_LOCK_26",
         "OUT_UNLOCK_27", "AUX_SPARE_14", "", "GND", "LTE_RX_13",
-        "", "", "GND", "+5V",
+        "", "", "GND", "ESP_5V",
     ]
     esp_right_nets = [
         "GND", "AUX_1WIRE_23", "I2C_SCL_22", "", "",
@@ -230,7 +232,7 @@ def build_specs() -> list[CompSpec]:
         ref_offset=(-28.5, 6.2),
     ))
 
-    # 4. 6 Optoacopladores EL817 (SOP-4) + resistencias 2.2k/10k + diodos 1N4148W
+    # 4. 6 Optoacopladores EL357N(C)(TA)-G (mini SOP-4) + resistencias 3.3k/10k + diodos 1N4148W
     # 3 columnas (41.0, 50.5, 60.0) x 2 filas (19.6, 32.8)
     opto_specs = [
         ("U2", "CAR_IGN_YEL", "GND", "IN_IGN_39", "OPTO1_A", "R3", "R9", "D5", 41.0, 19.6, "IGN Amar"),
@@ -242,18 +244,18 @@ def build_specs() -> list[CompSpec]:
     ]
     for u_ref, src_a, src_k, out_gpio, anode_net, r_in, r_pu, d_prot, ox, oy, desc in opto_specs:
         specs.append(CompSpec(
-            ref=u_ref, value="EL817S1(C)(TU)-F",
+            ref=u_ref, value="EL357N(C)(TA)-G",
             lib="Package_SO.pretty", fp_name="SOP-4_3.8x4.1mm_P2.54mm",
-            x=ox, y=oy, rot=0.0, mount="SMD", lcsc="C2912100",
-            desc=f"Optoacoplador SOP-4 ({desc})",
+            x=ox, y=oy, rot=0.0, mount="SMD", lcsc="C29981",
+            desc=f"Optoacoplador mini SOP-4 ({desc})",
             pad_nets={"1": anode_net, "2": src_k, "3": "GND", "4": out_gpio},
             ref_offset=(0.0, 0.0),
         ))
         specs.append(CompSpec(
-            ref=r_in, value="2.2k",
+            ref=r_in, value="3.3k",
             lib="Resistor_SMD.pretty", fp_name="R_0805_2012Metric",
-            x=ox - 2.1, y=oy - 3.6, rot=0.0, mount="SMD", lcsc="C17520",
-            desc=f"Resistencia limitadora {u_ref}",
+            x=ox - 2.1, y=oy - 3.6, rot=0.0, mount="SMD", lcsc="C26010",
+            desc=f"Resistencia limitadora 3.3k {u_ref}",
             pad_nets={"1": src_a, "2": anode_net},
             ref_offset=(0.0, -1.7),
         ))
@@ -271,7 +273,7 @@ def build_specs() -> list[CompSpec]:
             x=ox, y=oy + 3.8, rot=0.0, mount="SMD", lcsc="C2099",
             desc=f"Diodo protección LED {u_ref}",
             pad_nets={"1": anode_net, "2": src_k},
-            ref_offset=(0.0, 1.9),
+            ref_offset=(-3.4, 0.0) if d_prot == "D8" else (0.0, 1.9),
         ))
 
     # Jumper J_DOOR (2x3 rot=90) + Fusible F1 en fila dedicada
@@ -335,13 +337,13 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="U1", value="XL1509-5.0E1",
         lib="Package_SO.pretty", fp_name="SOIC-8_3.9x4.9mm_P1.27mm",
-        x=46.8, y=56.8, rot=0.0, mount="SMD", lcsc="C61063",
-        desc="Regulador Buck fijo 5V 2A entrada 4.5-40V",
+        x=46.8, y=56.2, rot=0.0, mount="SMD", lcsc="C61063",
+        desc="Regulador Buck fijo 5V 2A entrada 4.5-40V (Pin3=FB, Pin4=ON/OFF=GND)",
         pad_nets={
-            "1": "+12V_PROT", "2": "SW_NODE", "3": "GND", "4": "+5V",
+            "1": "+12V_PROT", "2": "SW_NODE", "3": "+5V", "4": "GND",
             "5": "GND", "6": "GND", "7": "GND", "8": "GND",
         },
-        ref_offset=(0.0, 3.6),
+        ref_offset=(0.0, 0.0),
     ))
     specs.append(CompSpec(
         ref="D3", value="SS34",
@@ -353,34 +355,42 @@ def build_specs() -> list[CompSpec]:
     ))
     specs.append(CompSpec(
         ref="L1", value="47uH_3.3A",
-        lib="Inductor_SMD.pretty", fp_name="L_Bourns_SRP1038C_10.0x10.0mm",
-        x=53.5, y=65.2, rot=0.0, mount="SMD", lcsc="C408491",
+        lib="Inductor_SMD.pretty", fp_name="L_12x12mm_H4.5mm",
+        x=53.0, y=66.2, rot=0.0, mount="SMD", lcsc="C408491",
         desc="Inductor potencia Buck apantallado 47uH 3.3A (MWSA1004S-470MT)",
         pad_nets={"1": "SW_NODE", "2": "+5V"},
         ref_offset=(0.0, 0.0),
     ))
     specs.append(CompSpec(
-        ref="C3", value="220uF_16V",
-        lib="Capacitor_THT.pretty", fp_name="CP_Radial_D6.3mm_P2.50mm",
-        x=39.5, y=66.5, rot=0.0, mount="THT", lcsc="C106643",
-        desc="Capacitor salida 5V estabilizada",
+        ref="C3", value="470uF_35V",
+        lib="Capacitor_THT.pretty", fp_name="CP_Radial_D8.0mm_P3.50mm",
+        x=37.2, y=67.4, rot=0.0, mount="THT", lcsc="C47888",
+        desc="Electrolítico salida 5V 470uF 35V (datasheet XL1509, unificado con C1)",
         pad_nets={"1": "+5V", "2": "GND"},
-        ref_offset=(-4.8, 0.0),
+        ref_offset=(-3.4, 4.9),
     ))
     specs.append(CompSpec(
         ref="C4", value="100nF",
         lib="Capacitor_SMD.pretty", fp_name="C_0805_2012Metric",
-        x=45.6, y=65.0, rot=90.0, mount="SMD", lcsc="C38141",
+        x=44.9, y=65.0, rot=90.0, mount="SMD", lcsc="C38141",
         desc="Desacoplo 5V salida Buck",
         pad_nets={"1": "+5V", "2": "GND"},
         ref_offset=(0.0, -2.6),
     ))
+    specs.append(CompSpec(
+        ref="J_5V", value="PZ254V-11-02P",
+        lib="Connector_PinHeader_2.54mm.pretty", fp_name="PinHeader_1x02_P2.54mm_Vertical",
+        x=31.2, y=66.0, rot=0.0, mount="THT", lcsc="C492401",
+        desc="Jumper aislamiento +5V Buck -> NodeMCU (quitar al programar por USB-C)",
+        pad_nets={"1": "+5V", "2": "ESP_5V"},
+        ref_offset=(-3.4, 1.3),
+    ))
 
-    # Voltímetro batería (GPIO36) en Y=72.8
+    # Voltímetro batería (GPIO36) en Y=74.6
     specs.append(CompSpec(
         ref="R1", value="100k",
         lib="Resistor_SMD.pretty", fp_name="R_0805_2012Metric",
-        x=39.2, y=72.8, rot=0.0, mount="SMD", lcsc="C149504",
+        x=39.2, y=74.6, rot=0.0, mount="SMD", lcsc="C149504",
         desc="Divisor voltímetro batería rama superior (100k)",
         pad_nets={"1": "+12V_PROT", "2": "ADC_VBAT"},
         ref_offset=(0.0, -1.7),
@@ -388,7 +398,7 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="R2", value="22k",
         lib="Resistor_SMD.pretty", fp_name="R_0805_2012Metric",
-        x=44.6, y=72.8, rot=0.0, mount="SMD", lcsc="C17560",
+        x=44.6, y=74.6, rot=0.0, mount="SMD", lcsc="C17560",
         desc="Divisor voltímetro batería rama inferior (22k)",
         pad_nets={"1": "ADC_VBAT", "2": "GND"},
         ref_offset=(0.0, -1.7),
@@ -396,35 +406,35 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="C5", value="100nF",
         lib="Capacitor_SMD.pretty", fp_name="C_0805_2012Metric",
-        x=50.0, y=72.8, rot=0.0, mount="SMD", lcsc="C38141",
+        x=50.0, y=74.6, rot=0.0, mount="SMD", lcsc="C38141",
         desc="Filtro RC voltímetro ADC",
         pad_nets={"1": "ADC_VBAT", "2": "GND"},
-        ref_offset=(0.0, -1.7),
+        ref_offset=(-1.2, 1.7),
     ))
     specs.append(CompSpec(
-        ref="D4", value="BZT52C3V3",
+        ref="D4", value="1N4148W",
         lib="Diode_SMD.pretty", fp_name="D_SOD-123",
-        x=56.2, y=72.8, rot=0.0, mount="SMD", lcsc="C2112",
-        desc="Zener protección pin ADC GPIO36 (3.3V)",
-        pad_nets={"1": "ADC_VBAT", "2": "GND"},
-        ref_offset=(0.0, 2.2),
+        x=56.2, y=74.6, rot=0.0, mount="SMD", lcsc="C2099",
+        desc="Diodo clamp baja fuga ADC GPIO36 -> +3V3 (sin error térmico en cabina)",
+        pad_nets={"1": "+3V3", "2": "ADC_VBAT"},
+        ref_offset=(4.1, 0.0),
     ))
 
     # 6. Puertos de expansión modulares JST-XH-4P abajo (Y=81.0 y Y=91.2)
     jst_specs = [
-        ("J_I2C", ["+3V3", "GND", "I2C_SDA_21", "I2C_SCL_22"], 37.5, 81.0, "I2C: IMU MPU6050 + BME280"),
-        ("J_OBD", ["+5V", "GND", "OBD_RX_16", "OBD_TX_17"], 53.0, 81.0, "UART2: OBD-II K-Line L9637D"),
-        ("J_4G", ["+5V", "GND", "LTE_TX_4", "LTE_RX_13"], 37.5, 91.2, "UART1: Módulo 4G + GPS"),
-        ("J_AUX", ["+3V3", "GND", "AUX_1WIRE_23", "AUX_SPARE_14"], 53.0, 91.2, "Auxiliar / 1-Wire DS18B20"),
+        ("J_I2C", ["+3V3", "GND", "I2C_SDA_21", "I2C_SCL_22"], 37.5, 81.0, (3.75, 5.0), "I2C: IMU MPU6050 + BME280"),
+        ("J_OBD", ["+5V", "GND", "OBD_RX_16", "OBD_TX_17"], 53.0, 81.0, (3.75, 5.0), "UART2: OBD-II K-Line L9637D"),
+        ("J_4G", ["+5V", "GND", "LTE_TX_4", "LTE_RX_13"], 37.5, 91.2, (3.75, -3.5), "UART1: Módulo 4G + GPS"),
+        ("J_AUX", ["+3V3", "GND", "AUX_1WIRE_23", "AUX_SPARE_14"], 53.0, 91.2, (3.75, -3.5), "Auxiliar / 1-Wire DS18B20"),
     ]
-    for ref, nets, jx, jy, desc in jst_specs:
+    for ref, nets, jx, jy, roff, desc in jst_specs:
         specs.append(CompSpec(
             ref=ref, value="B4B-XH-A(LF)(SN)",
             lib="Connector_JST.pretty", fp_name="JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical",
             x=jx, y=jy, rot=0.0, mount="THT", lcsc="C144395",
             desc=desc,
             pad_nets={str(i + 1): n for i, n in enumerate(nets)},
-            ref_offset=(3.75, 4.9),
+            ref_offset=roff,
         ))
 
     # 7. Driver ULN2003ADR (abajo de F1 en Y=53.8, libre de C1 y L1) + R15..R18 + R19/LED1
@@ -460,21 +470,21 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="R19", value="1k",
         lib="Resistor_SMD.pretty", fp_name="R_0805_2012Metric",
-        x=63.7, y=72.4, rot=0.0, mount="SMD", lcsc="C17513",
+        x=63.7, y=73.0, rot=0.0, mount="SMD", lcsc="C17513",
         desc="Resistencia limitadora LED estado GPIO5",
         pad_nets={"1": "STATUS_LED_5", "2": "LED_ANODE"},
-        ref_offset=(-3.3, 0.0),
+        ref_offset=(0.0, -1.7),
     ))
     specs.append(CompSpec(
         ref="LED1", value="LED_Blue_0805",
         lib="LED_SMD.pretty", fp_name="LED_0805_2012Metric",
-        x=63.7, y=75.2, rot=0.0, mount="SMD", lcsc="C2293",
+        x=63.7, y=75.6, rot=0.0, mount="SMD", lcsc="C2293",
         desc="LED indicador estado PCB (cátodo pad 1 = GND)",
         pad_nets={"1": "GND", "2": "LED_ANODE"},
-        ref_offset=(-3.6, 0.0),
+        ref_offset=(0.0, 2.0),
     ))
 
-    # 8. 4 Relés 5V HF3F-L/5-1ZL1T (equiv SRD-05VDC-SL-C, 19x15.2mm, x=69.3 -> bbox X=[67.7 .. 87.9])
+    # 8. 4 Relés 5V monoestables SRD-05VDC-SL-C (19x15.2mm, x=69.3 -> bbox X=[67.7 .. 87.9])
     relay_specs = [
         ("K1", "COIL_K1", "K1_COM", "K1_NC", "K1_NO", 21.5, "Relé 1: Cerrar Seguros (VERDE)"),
         ("K2", "COIL_K2", "K2_COM", "K2_NC", "K2_NO", 39.5, "Relé 2: Abrir Seguros (AZUL)"),
@@ -483,9 +493,9 @@ def build_specs() -> list[CompSpec]:
     ]
     for r_ref, coil_neg, com, nc, no, ry, desc in relay_specs:
         specs.append(CompSpec(
-            ref=r_ref, value="HF3F-L/5-1ZL1T",
+            ref=r_ref, value="SRD-05VDC-SL-C",
             lib="Relay_THT.pretty", fp_name="Relay_SPDT_SANYOU_SRD_Series_Form_C",
-            x=69.3, y=ry, rot=0.0, mount="THT", lcsc="C2690189",
+            x=69.3, y=ry, rot=0.0, mount="THT", lcsc="C35449",
             desc=desc,
             pad_nets={"1": com, "2": coil_neg, "3": no, "4": nc, "5": "+5V"},
             ref_offset=(-3.2, -3.0) if r_ref == "K1" else (8.5, -9.0),
@@ -1050,21 +1060,23 @@ def write_bom_and_cpl(specs: list[CompSpec]) -> None:
                 w.writerow([c.ref, f"{c.x:.3f}mm", f"{-c.y:.3f}mm", "Top", f"{int(c.rot)}"])
 
 
-def add_silk_text(board: pcbnew.BOARD, text: str, x: float, y: float, size: float = 1.0, thickness: float = 0.16, rot: float = 0.0) -> None:
+def add_silk_text(board: pcbnew.BOARD, text: str, x: float, y: float, size: float = 1.0, thickness: float = 0.16, rot: float = 0.0, layer: int = pcbnew.F_SilkS) -> None:
     t = pcbnew.PCB_TEXT(board)
     t.SetText(text)
     t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
     t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(size), pcbnew.FromMM(size)))
     t.SetTextThickness(pcbnew.FromMM(thickness))
     t.SetTextAngle(pcbnew.EDA_ANGLE(rot, pcbnew.DEGREES_T))
-    t.SetLayer(pcbnew.F_SilkS)
+    t.SetLayer(layer)
+    if layer == pcbnew.B_SilkS:
+        t.SetMirrored(True)
     board.Add(t)
 
 
 def build_board(specs: list[CompSpec]) -> tuple[pcbnew.BOARD, list[str], bool]:
     board = pcbnew.BOARD()
-    board.GetTitleBlock().SetTitle("TacomaAlarm Core v1.1")
-    board.GetTitleBlock().SetRevision("1.1")
+    board.GetTitleBlock().SetTitle("TacomaAlarm Core v1.3")
+    board.GetTitleBlock().SetRevision("1.3")
     board.GetTitleBlock().SetCompany("Tacoma 97 Project")
 
     ds = board.GetDesignSettings()
@@ -1086,12 +1098,12 @@ def build_board(specs: list[CompSpec]) -> tuple[pcbnew.BOARD, list[str], bool]:
     def_nc.SetViaDrill(pcbnew.FromMM(0.35))
 
     nc_pwr = pcbnew.NETCLASS("Power")
-    nc_pwr.SetTrackWidth(pcbnew.FromMM(0.60))
+    nc_pwr.SetTrackWidth(pcbnew.FromMM(1.00))
     nc_pwr.SetClearance(pcbnew.FromMM(0.22))
-    nc_pwr.SetViaDiameter(pcbnew.FromMM(0.70))
-    nc_pwr.SetViaDrill(pcbnew.FromMM(0.35))
+    nc_pwr.SetViaDiameter(pcbnew.FromMM(0.80))
+    nc_pwr.SetViaDrill(pcbnew.FromMM(0.40))
     ns.SetNetclass("Power", nc_pwr)
-    for pat in ("+12V*", "SW_NODE", "+5V"):
+    for pat in ("+12V*", "SW_NODE", "+5V", "ESP_5V"):
         ns.SetNetclassPatternAssignment(pat, "Power")
 
     nc_3v3 = pcbnew.NETCLASS("Power3V3")
@@ -1103,7 +1115,7 @@ def build_board(specs: list[CompSpec]) -> tuple[pcbnew.BOARD, list[str], bool]:
     ns.SetNetclassPatternAssignment("+3V3", "Power3V3")
 
     nc_rly = pcbnew.NETCLASS("Relay")
-    nc_rly.SetTrackWidth(pcbnew.FromMM(1.00))
+    nc_rly.SetTrackWidth(pcbnew.FromMM(1.50))
     nc_rly.SetClearance(pcbnew.FromMM(0.25))
     nc_rly.SetViaDiameter(pcbnew.FromMM(0.80))
     nc_rly.SetViaDrill(pcbnew.FromMM(0.40))
@@ -1234,15 +1246,22 @@ def build_board(specs: list[CompSpec]) -> tuple[pcbnew.BOARD, list[str], bool]:
     check(not collisions, f"Cero colisiones entre huellas reales KiCad ({collisions})")
 
     # Etiquetas serigrafía limpias y sin choques con huellas
-    add_silk_text(board, "TACOMA ALARM CORE v1.1", 21.4, 93.2, size=1.1, thickness=0.2)
+    add_silk_text(board, "TACOMA ALARM CORE v1.3", 21.4, 93.2, size=1.1, thickness=0.2)
     add_silk_text(board, "USB-C LIBRE", 21.4, 72.0, size=0.95, thickness=0.16)
     add_silk_text(board, "ANTENNA KEEPOUT", 21.4, 5.5, size=1.0, thickness=0.18)
     add_silk_text(board, "+12V  GND", 43.0, 1.1, size=0.82, thickness=0.14)
     add_silk_text(board, "IGN DR HD ARM SIR AUX GND", 68.7, 1.1, size=0.82, thickness=0.14)
-    add_silk_text(board, "I2C:3V3-G-SDA-SCL", 41.2, 77.2, size=0.82, thickness=0.14)
-    add_silk_text(board, "OBD:5V-G-RX-TX", 56.8, 77.2, size=0.82, thickness=0.14)
-    add_silk_text(board, "4G:5V-G-TX-RX", 41.2, 87.1, size=0.82, thickness=0.14)
-    add_silk_text(board, "AUX:3V3-G-1W-D14", 56.8, 87.1, size=0.82, thickness=0.14)
+    add_silk_text(board, "(-)IZQ  DER(+)", 41.7, 39.2, size=0.80, thickness=0.14)
+    add_silk_text(board, "I2C:3V3-G-SDA-SCL", 41.2, 77.2, size=0.80, thickness=0.14)
+    add_silk_text(board, "OBD:5V-G-RX-TX", 56.0, 77.2, size=0.80, thickness=0.14)
+    add_silk_text(board, "4G:5V-G-TX-RX", 41.2, 96.6, size=0.80, thickness=0.14)
+    add_silk_text(board, "AUX:3V3-G-1W-D14", 56.8, 96.6, size=0.80, thickness=0.14)
+    # Leyenda de bornes de relés en F.SilkS (zona libre debajo de K4) + etiquetas exactas en B.SilkS junto a pines
+    add_silk_text(board, "K1..K4 TOP->BOT: NC-COM-NO", 77.5, 92.8, size=0.82, thickness=0.14)
+    add_silk_text(board, "K1:NC-C-NO", 87.5, 20.6, size=0.85, thickness=0.15, rot=90.0, layer=pcbnew.B_SilkS)
+    add_silk_text(board, "K2:NC-C-NO", 87.5, 35.8, size=0.85, thickness=0.15, rot=90.0, layer=pcbnew.B_SilkS)
+    add_silk_text(board, "K3:NC-C-NO", 87.5, 57.6, size=0.85, thickness=0.15, rot=90.0, layer=pcbnew.B_SilkS)
+    add_silk_text(board, "K4:NC-C-NO", 87.5, 72.8, size=0.85, thickness=0.15, rot=90.0, layer=pcbnew.B_SilkS)
 
     # Verificar distancia ESP32
     esp_l = next(c for c in specs if c.ref == "J_ESP_L")
@@ -1250,34 +1269,84 @@ def build_board(specs: list[CompSpec]) -> tuple[pcbnew.BOARD, list[str], bool]:
     check(abs(esp_r.x - esp_l.x - 22.86) < 1e-4, "Separación ESP32 exacta 22.86 mm")
 
     # Ruteo 100% profesional con FreeRouting CLI 2.6.0 (Specctra DSN -> Push & Shove -> SES)
-    scratch_fr = pathlib.Path(
-        r"C:\Users\lnava\.gemini\antigravity\brain\a0d7be57-b192-4a46-9f65-62a0a0453eb7\scratch\freerouting-cli"
-    )
-    dsn_path = scratch_fr / "TacomaAlarm-Core-v1.dsn"
-    ses_path = scratch_fr / "TacomaAlarm-Core-v1.ses"
-    if ses_path.exists():
-        ses_path.unlink()
+    fr_candidates = [
+        pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "FreeRouting" / "freerouting-cli.exe",
+        pathlib.Path(r"C:\Program Files\FreeRouting\freerouting-cli.exe"),
+    ]
+    fr_exe = next((p for p in fr_candidates if p.exists()), None)
+    if fr_exe is None:
+        raise RuntimeError(f"No se encontró freerouting-cli.exe en {fr_candidates}")
+
+    # Pre-cableado de retornos GND de potencia (TVS D2 600W, Catch D3 y térmico U1.4..8) directo al plano B.Cu
+    def add_gnd_track(x1: float, y1: float, x2: float, y2: float, w: float = 0.80) -> None:
+        seg = pcbnew.PCB_TRACK(board)
+        seg.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(x1), pcbnew.FromMM(y1)))
+        seg.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(x2), pcbnew.FromMM(y2)))
+        seg.SetWidth(pcbnew.FromMM(w))
+        seg.SetLayer(pcbnew.F_Cu)
+        seg.SetNet(net_objs["GND"])
+        board.Add(seg)
+
+    def add_gnd_via(vx: float, vy: float, dia: float = 0.80, drill: float = 0.40) -> None:
+        via = pcbnew.PCB_VIA(board)
+        via.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(vx), pcbnew.FromMM(vy)))
+        via.SetWidth(pcbnew.FromMM(dia))
+        via.SetDrill(pcbnew.FromMM(drill))
+        via.SetViaType(pcbnew.VIATYPE_THROUGH)
+        via.SetNet(net_objs["GND"])
+        board.Add(via)
+
+    pad_pos: dict[tuple[str, str], tuple[float, float]] = {}
+    for fp in board.GetFootprints():
+        for p in fp.Pads():
+            pad_pos[(fp.GetReference(), p.GetNumber())] = (
+                pcbnew.ToMM(p.GetPosition().x),
+                pcbnew.ToMM(p.GetPosition().y),
+            )
+
+    # U1 pines GND (4=ON/OFF, 5..8=thermal GND) unidos con barra 0.8mm + 2 vías térmicas bajo el cuerpo
+    u1_p4 = pad_pos[("U1", "4")]
+    u1_p5 = pad_pos[("U1", "5")]
+    u1_p8 = pad_pos[("U1", "8")]
+    add_gnd_track(u1_p5[0], u1_p5[1], u1_p8[0], u1_p8[1], 0.80)
+    add_gnd_track(u1_p4[0], u1_p4[1], u1_p5[0], u1_p5[1], 0.65)
+    add_gnd_track(46.8, 56.2, u1_p5[0], 56.2, 0.80)
+    add_gnd_via(46.8, 56.2)
+    add_gnd_via(46.8, 58.1)
+
+    # D2 (SMBJ18A TVS 600W) pad 2 (GND) -> vía de descarga directa al plano B.Cu
+    d2_p2 = pad_pos[("D2", "2")]
+    add_gnd_track(d2_p2[0], d2_p2[1], d2_p2[0], d2_p2[1] - 2.3, 0.80)
+    add_gnd_via(d2_p2[0], d2_p2[1] - 2.3)
+
+    # D3 (SS34 Catch Buck) pad 2 (GND) -> vía de retorno conmutación directa al plano B.Cu
+    d3_p2 = pad_pos[("D3", "2")]
+    add_gnd_track(d3_p2[0], d3_p2[1], d3_p2[0] + 1.0, d3_p2[1] + 1.9, 0.80)
+    add_gnd_via(d3_p2[0] + 1.0, d3_p2[1] + 1.9)
 
     pcb_path = OUT_DIR / "TacomaAlarm-Core-v1.kicad_pcb"
     pcbnew.SaveBoard(str(pcb_path), board)
-    if not pcbnew.ExportSpecctraDSN(board, str(dsn_path)):
-        raise RuntimeError("Fallo al exportar Specctra DSN desde KiCad")
+    with tempfile.TemporaryDirectory(prefix="tacoma_fr_") as tmp_fr:
+        dsn_path = pathlib.Path(tmp_fr) / "TacomaAlarm-Core-v1.dsn"
+        ses_path = pathlib.Path(tmp_fr) / "TacomaAlarm-Core-v1.ses"
+        if not pcbnew.ExportSpecctraDSN(board, str(dsn_path)):
+            raise RuntimeError("Fallo al exportar Specctra DSN desde KiCad")
 
-    fr_exes = sorted(scratch_fr.rglob("freerouting-cli.exe"))
-    if not fr_exes:
-        fr_exes = sorted(scratch_fr.rglob("*.exe"))
-    if not fr_exes:
-        raise RuntimeError(f"No se encontró freerouting-cli en {scratch_fr}")
+        res = subprocess.run(
+            [str(fr_exe), "-de", str(dsn_path), "-do", str(ses_path), "--router.autorouter.max_passes=35"],
+            check=False, timeout=180,
+        )
+        if res.returncode != 0 or not ses_path.exists():
+            raise RuntimeError(f"FreeRouting CLI falló (exit={res.returncode})")
 
-    res = subprocess.run(
-        [str(fr_exes[0]), "-de", str(dsn_path), "-do", str(ses_path), "--router.autorouter.max_passes=35"],
-        check=False, timeout=150,
-    )
-    if res.returncode != 0 or not ses_path.exists():
-        raise RuntimeError(f"FreeRouting CLI falló (exit={res.returncode})")
+        if not pcbnew.ImportSpecctraSES(board, str(ses_path)):
+            raise RuntimeError("Fallo al importar sesión Specctra SES en KiCad")
 
-    if not pcbnew.ImportSpecctraSES(board, str(ses_path)):
-        raise RuntimeError("Fallo al importar sesión Specctra SES en KiCad")
+    # Garantizar que ningún stub de fanout quede por debajo de min_track_width (0.25 mm)
+    min_w = pcbnew.FromMM(0.26)
+    for tr in board.GetTracks():
+        if not isinstance(tr, pcbnew.PCB_VIA) and tr.GetWidth() < min_w:
+            tr.SetWidth(min_w)
 
     # Plano GND en B.Cu cubriendo H1 y rodeando exactamente el keepout de antena
     gnd_zone = pcbnew.ZONE(board)
@@ -1324,7 +1393,7 @@ def write_svg_preview(board: pcbnew.BOARD) -> None:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_w:.0f}" height="{svg_h:.0f}" viewBox="0 0 {svg_w:.0f} {svg_h:.0f}">',
         '<rect width="100%" height="100%" fill="#0b1121"/>',
         f'<text x="{pad_margin}" y="24" fill="#f8fafc" font-family="Segoe UI, Arial" font-size="16" font-weight="bold">'
-        'TacomaAlarm Core v1.1 — 100 x 98 mm (KiCad 10 + FreeRouting 100% Ruteada)</text>',
+        'TacomaAlarm Core v1.3 — 100 x 98 mm (KiCad 10 + FreeRouting 100% Ruteada)</text>',
         f'<rect x="{sx(0)}" y="{sy(0)}" width="{BOARD_W*scale}" height="{BOARD_H*scale}" rx="8" fill="#0d2b22" stroke="#38bdf8" stroke-width="2"/>',
         f'<rect x="{sx(KEEPOUT_X1)}" y="{sy(KEEPOUT_Y1)}" width="{(KEEPOUT_X2-KEEPOUT_X1)*scale}" height="{(KEEPOUT_Y2-KEEPOUT_Y1)*scale}" fill="rgba(239,68,68,0.16)" stroke="#ef4444" stroke-dasharray="5,4" stroke-width="1.5"/>',
     ]

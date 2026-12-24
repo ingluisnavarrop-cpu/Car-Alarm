@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
 Exportador oficial de producción y cotización JLCPCB (PCB + PCBA SMD y THT)
-para TacomaAlarm Core v1.1 usando kicad-cli 10.
+para TacomaAlarm Core v1.3 usando kicad-cli 10.
 """
 
 from __future__ import annotations
 
 import csv
+import os
 import pathlib
 import re
 import shutil
@@ -18,7 +19,11 @@ import zipfile
 ROOT_DIR = pathlib.Path(__file__).resolve().parent
 OUT_DIR = ROOT_DIR / "JLCPCB_Produccion"
 PCB_PATH = ROOT_DIR / "TacomaAlarm-Core-v1.kicad_pcb"
-KICAD_CLI = pathlib.Path(r"C:\Users\lnava\AppData\Local\Programs\KiCad\10.0\bin\kicad-cli.exe")
+_KICAD_CANDIDATES = [
+    pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "KiCad" / "10.0" / "bin" / "kicad-cli.exe",
+    pathlib.Path(r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe"),
+]
+KICAD_CLI = next((p for p in _KICAD_CANDIDATES if p.exists()), _KICAD_CANDIDATES[0])
 
 FAB_EXTENSIONS = {
     ".gtl", ".gbl", ".gts", ".gbs", ".gto", ".gbo", ".gtp", ".gbp", ".gm1", ".gbr", ".drl",
@@ -136,7 +141,7 @@ def main() -> int:
         return 1
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    zip_path = OUT_DIR / "TacomaAlarm-Core-v1.1-Gerbers.zip"
+    zip_path = OUT_DIR / "TacomaAlarm-Core-v1.3-Gerbers.zip"
     bom_root = ROOT_DIR / "BOM_JLCPCB.csv"
     bom_prod = OUT_DIR / "BOM_JLCPCB_COMPLETO.csv"
     cpl_root = ROOT_DIR / "CPL_JLCPCB.csv"

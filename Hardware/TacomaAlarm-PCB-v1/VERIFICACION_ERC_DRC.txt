@@ -36,15 +36,16 @@
 [PASS] D2 dentro de placa [43.1..50.5, 48.2..52.8]
 [PASS] C1 dentro de placa [50.8..59.5, 48.7..57.3]
 [PASS] C2 dentro de placa [37.5..40.9, 54.0..56.0]
-[PASS] U1 dentro de placa [43.1..50.5, 53.9..59.5]
+[PASS] U1 dentro de placa [43.1..50.5, 53.3..58.9]
 [PASS] D3 dentro de placa [35.2..42.3, 58.0..61.6]
-[PASS] L1 dentro de placa [47.0..60.0, 59.7..70.5]
-[PASS] C3 dentro de placa [37.2..44.2, 63.1..69.9]
-[PASS] C4 dentro de placa [44.6..46.6, 63.3..66.7]
-[PASS] R1 dentro de placa [37.5..40.9, 71.8..73.8]
-[PASS] R2 dentro de placa [42.9..46.3, 71.8..73.8]
-[PASS] C5 dentro de placa [48.3..51.7, 71.8..73.8]
-[PASS] D4 dentro de placa [53.8..58.6, 71.6..74.0]
+[PASS] L1 dentro de placa [46.1..59.9, 59.6..72.8]
+[PASS] C3 dentro de placa [34.5..43.2, 63.1..71.7]
+[PASS] C4 dentro de placa [43.9..45.9, 63.3..66.7]
+[PASS] J_5V dentro de placa [29.4..33.0, 64.2..70.3]
+[PASS] R1 dentro de placa [37.5..40.9, 73.6..75.6]
+[PASS] R2 dentro de placa [42.9..46.3, 73.6..75.6]
+[PASS] C5 dentro de placa [48.3..51.7, 73.6..75.6]
+[PASS] D4 dentro de placa [53.8..58.6, 73.4..75.8]
 [PASS] J_I2C dentro de placa [34.5..48.0, 78.1..84.9]
 [PASS] J_OBD dentro de placa [50.0..63.5, 78.1..84.9]
 [PASS] J_4G dentro de placa [34.5..48.0, 88.3..95.1]
@@ -54,8 +55,8 @@
 [PASS] R16 dentro de placa [62.7..66.1, 63.2..65.2]
 [PASS] R17 dentro de placa [62.7..66.1, 65.9..67.9]
 [PASS] R18 dentro de placa [62.7..66.1, 68.6..70.6]
-[PASS] R19 dentro de placa [62.0..65.4, 71.4..73.4]
-[PASS] LED1 dentro de placa [62.0..65.4, 74.2..76.2]
+[PASS] R19 dentro de placa [62.0..65.4, 72.0..74.0]
+[PASS] LED1 dentro de placa [62.0..65.4, 74.6..76.6]
 [PASS] K1 dentro de placa [67.7..87.9, 13.5..29.5]
 [PASS] K2 dentro de placa [67.7..87.9, 31.5..47.5]
 [PASS] K3 dentro de placa [67.7..87.9, 49.5..65.5]
@@ -64,6 +65,6 @@
 [PASS] J_RLY_B dentro de placa [88.4..99.5, 49.4..81.0]
 [PASS] Cero colisiones entre huellas reales KiCad ([])
 [PASS] Separación ESP32 exacta 22.86 mm
-[PASS] FreeRouting CLI 2.6.0 completado -> Pistas: 564, Vías: 50
+[PASS] FreeRouting CLI 2.6.0 completado -> Pistas: 616, Vías: 62
 
 RESULTADO GENERADOR: PASS
