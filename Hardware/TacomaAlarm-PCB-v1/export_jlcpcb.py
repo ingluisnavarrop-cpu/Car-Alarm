@@ -35,6 +35,12 @@ FAB_EXTENSIONS = {
 # Offsets de rotación verificados en el visor 2D/3D de JLCPCB (grados CCW a sumar a la rotación KiCad)
 JLCPCB_ROT_OFFSETS = {
     "U1": 270,       # XL1509-5.0E1 SOIC-8 (C61063): Pin 1 arriba-izquierda
+    "U2": 180,       # TLP185 SOP-4 (C7240): Pin 1 arriba-izquierda (ánodo hacia R3)
+    "U3": 180,       # TLP185 SOP-4 (C7240): Pin 1 arriba-izquierda (ánodo hacia R4)
+    "U4": 180,       # TLP185 SOP-4 (C7240): Pin 1 arriba-izquierda (ánodo hacia R5)
+    "U5": 180,       # TLP185 SOP-4 (C7240): Pin 1 arriba-izquierda (ánodo hacia R6)
+    "U6": 180,       # TLP185 SOP-4 (C7240): Pin 1 arriba-izquierda (ánodo hacia R7)
+    "U7": 180,       # TLP185 SOP-4 (C7240): Pin 1 arriba-izquierda (ánodo hacia R8)
     "U8": 270,       # ULN2003ADR SOIC-16 (C7512): vertical, Pin 1 arriba-izquierda
     "J_PWR": 0,      # DB128V-5.08-2P (C2915639): 180° igual que J_IN (boca hacia arriba)
     "J_ESP_L": 90,   # PinSocket 1x19 (C22373905): vertical sobre los 19 pads
