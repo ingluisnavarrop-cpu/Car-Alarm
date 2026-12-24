@@ -1,0 +1,44 @@
+{
+  "sim1_proteccion_automotriz": {
+    "v_prot_load_dump_45V_max": 24.63,
+    "v_prot_reverse_14V4": 0.93,
+    "v_prot_cold_crank_8V5": 10.07,
+    "i_tvs_peak_A": 15.41,
+    "status": "PASS"
+  },
+  "sim2_voltimetro_adc": {
+    "max_err_bat_v1_1_zener_85C_V": 5.992,
+    "max_err_bat_v1_3_clamp_85C_V": 0.018,
+    "v_adc_at_32V_surge": 3.79,
+    "status": "PASS"
+  },
+  "sim3_buck_xl1509": {
+    "v5_min_V": 4.919,
+    "v5_max_V": 5.069,
+    "ripple_150mA_mVpp": 34.4,
+    "ripple_1500mA_mVpp": 37.9,
+    "i_L1_peak_A": 1.89,
+    "status": "PASS"
+  },
+  "sim4_optoacopladores": {
+    "gpio_door_closed_min_V": 3.3,
+    "gpio_door_open_max_V": 0.016,
+    "i_led_at_12V6_mA": 3.44,
+    "p_res_at_14V4_mW": 52.3,
+    "p_res_at_18V_mW": 84.7,
+    "status": "PASS"
+  },
+  "sim5_uln2003_rele_flyback": {
+    "v_coil_steady_V": 4.26,
+    "v_ce_sat_ULN2003_V": 0.74,
+    "i_coil_steady_mA": 60.8,
+    "v_flyback_peak_V": 5.73,
+    "margin_above_pullin_V": 0.51,
+    "status": "PASS"
+  },
+  "sim6_autonomia_bateria": {
+    "days_to_50pct_ble_active": 41.7,
+    "days_to_50pct_deep_sleep": 62.5,
+    "status": "PASS"
+  }
+}
