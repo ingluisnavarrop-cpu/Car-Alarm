@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Exportador oficial de producción y cotización JLCPCB (PCB + PCBA SMD y THT)
-para TacomaAlarm Core v1.3 usando kicad-cli 10.
+para TacomaAlarm Core v1.3 usando kicad-cli 10 + pcbnew (centros geométricos
+exactos para THT y offsets de rotación calibrados para JLCPCB).
 """
 
 from __future__ import annotations
@@ -19,14 +20,35 @@ import zipfile
 ROOT_DIR = pathlib.Path(__file__).resolve().parent
 OUT_DIR = ROOT_DIR / "JLCPCB_Produccion"
 PCB_PATH = ROOT_DIR / "TacomaAlarm-Core-v1.kicad_pcb"
-_KICAD_CANDIDATES = [
-    pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "KiCad" / "10.0" / "bin" / "kicad-cli.exe",
-    pathlib.Path(r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe"),
+_KICAD_ROOTS = [
+    pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "KiCad" / "10.0",
+    pathlib.Path(r"C:\Program Files\KiCad\10.0"),
 ]
-KICAD_CLI = next((p for p in _KICAD_CANDIDATES if p.exists()), _KICAD_CANDIDATES[0])
+KICAD_ROOT = next((p for p in _KICAD_ROOTS if (p / "bin" / "kicad-cli.exe").exists()), _KICAD_ROOTS[0])
+KICAD_CLI = KICAD_ROOT / "bin" / "kicad-cli.exe"
+KICAD_PYTHON = KICAD_ROOT / "bin" / "python.exe"
 
 FAB_EXTENSIONS = {
     ".gtl", ".gbl", ".gts", ".gbs", ".gto", ".gbo", ".gtp", ".gbp", ".gm1", ".gbr", ".drl",
+}
+
+# Offsets de rotación verificados en el visor 2D/3D de JLCPCB (grados CCW a sumar a la rotación KiCad)
+JLCPCB_ROT_OFFSETS = {
+    "U1": 270,       # XL1509-5.0E1 SOIC-8 (C61063): Pin 1 arriba-izquierda
+    "U8": 270,       # ULN2003ADR SOIC-16 (C7512): vertical, Pin 1 arriba-izquierda
+    "J_PWR": 0,      # DB128V-5.08-2P (C2915639): 180° igual que J_IN (boca hacia arriba)
+    "J_ESP_L": 90,   # PinSocket 1x19 (C22373905): vertical sobre los 19 pads
+    "J_ESP_R": 90,   # PinSocket 1x19 (C22373905): vertical sobre los 19 pads
+    "J_5V": 90,      # PinHeader 1x2 (C492401): vertical sobre los 2 pads
+}
+
+# Componentes THT cuyo origen KiCad está en Pin 1 (no en el centro del cuerpo):
+# se calcula su centro geométrico real (Mid X, Mid Y) desde el bounding box de sus pads/cuerpo en pcbnew.
+USE_BODY_CENTER_REFS = {
+    "F1", "K1", "K2", "K3", "K4",
+    "J_PWR", "J_IN", "J_RLY_A", "J_RLY_B",
+    "J_ESP_L", "J_ESP_R", "J_I2C", "J_OBD", "J_4G", "J_AUX",
+    "J_DOOR", "J_5V", "C1", "C3",
 }
 
 
@@ -66,7 +88,6 @@ def export_gerbers_zip(zip_path: pathlib.Path) -> list[str]:
                 if not item.is_file():
                     continue
                 suf = item.suffix.lower()
-                # Excluir mapas PDF y archivos .gbrjob; incluir todos los Gerbers (.gtl/.gbl/.../.gm1) y barrenos (.drl)
                 if suf in FAB_EXTENSIONS and not item.name.endswith("-drl_map.gbr"):
                     zf.write(item, arcname=item.name)
                     archived.append(item.name)
@@ -74,36 +95,42 @@ def export_gerbers_zip(zip_path: pathlib.Path) -> list[str]:
 
 
 def export_full_cpl(cpl_prod_path: pathlib.Path, cpl_root_path: pathlib.Path) -> list[str]:
-    with tempfile.TemporaryDirectory(prefix="jlc_pos_") as tmp:
-        raw_pos = pathlib.Path(tmp) / "pos_raw.csv"
-        run_cli([
-            "pcb", "export", "pos",
-            "--output", str(raw_pos),
-            "--side", "front",
-            "--format", "csv",
-            "--units", "mm",
-            str(PCB_PATH),
-        ])
+    """Exporta CPL con centros geométricos exactos para THT y rotaciones calibradas para JLCPCB."""
+    helper_code = f"""
+import json, re, pcbnew
+b = pcbnew.LoadBoard(r"{PCB_PATH}")
+use_center = {sorted(USE_BODY_CENTER_REFS)!r}
+rot_off = {JLCPCB_ROT_OFFSETS!r}
+out = []
+for fp in b.GetFootprints():
+    ref = fp.GetReference().strip()
+    if not ref or re.fullmatch(r"H\\d+", ref):
+        continue
+    if ref in use_center:
+        bb = fp.GetBoundingBox(False, False)
+        cx = pcbnew.ToMM(bb.GetLeft() + bb.GetRight()) / 2.0
+        cy = pcbnew.ToMM(bb.GetTop() + bb.GetBottom()) / 2.0
+    else:
+        cx = pcbnew.ToMM(fp.GetPosition().x)
+        cy = pcbnew.ToMM(fp.GetPosition().y)
+    rot = (fp.GetOrientationDegrees() + rot_off.get(ref, 0)) % 360.0
+    if abs(rot - round(rot)) < 1e-4:
+        rot_str = str(int(round(rot)) % 360)
+    else:
+        rot_str = f"{{rot:.2f}}".rstrip("0").rstrip(".")
+    layer = "Top" if fp.GetLayer() == pcbnew.F_Cu else "Bottom"
+    # Convención JLCPCB para KiCad (Y invertida respecto a Y abajo de KiCad)
+    out.append([ref, f"{{cx:.3f}}mm", f"{{-cy:.3f}}mm", layer, rot_str])
+out.sort(key=lambda r: r[0])
+print(json.dumps(out))
+"""
+    res = subprocess.run([str(KICAD_PYTHON), "-c", helper_code], capture_output=True, text=True, check=False)
+    if res.returncode != 0:
+        raise RuntimeError(f"Error calculando CPL con pcbnew:\n{res.stderr}\n{res.stdout}")
 
-        rows_out: list[list[str]] = []
-        refs: list[str] = []
-        with raw_pos.open("r", newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                ref = (row.get("Ref") or "").strip()
-                if not ref or re.fullmatch(r"H\d+", ref):
-                    continue
-                px = float(row["PosX"])
-                py = float(row["PosY"])
-                rot = float(row["Rot"]) % 360.0
-                if abs(rot - round(rot)) < 1e-4:
-                    rot_str = str(int(round(rot)) % 360)
-                else:
-                    rot_str = f"{rot:.2f}".rstrip("0").rstrip(".")
-                side_raw = (row.get("Side") or "top").strip().lower()
-                layer = "Top" if side_raw == "top" else "Bottom"
-                rows_out.append([ref, f"{px:.3f}mm", f"{py:.3f}mm", layer, rot_str])
-                refs.append(ref)
+    import json
+    rows_out = json.loads(res.stdout)
+    refs = [r[0] for r in rows_out]
 
     for target in (cpl_prod_path, cpl_root_path):
         with target.open("w", newline="", encoding="utf-8") as f:
@@ -160,10 +187,8 @@ def main() -> int:
         )
 
     print(f"ZIP generado: {zip_path.name} ({zip_path.stat().st_size} bytes, {len(archived)} archivos)")
-    for name in archived:
-        print(f"  - {name}")
     print(f"BOM completo: {bom_prod.name} ({len(bom_refs)} componentes SMD+THT)")
-    print(f"CPL completo: {cpl_prod.name} ({len(cpl_refs)} componentes SMD+THT)")
+    print(f"CPL completo: {cpl_prod.name} ({len(cpl_refs)} componentes con centros geométricos exactos)")
     return 0
 
 

@@ -244,10 +244,10 @@ def build_specs() -> list[CompSpec]:
     ]
     for u_ref, src_a, src_k, out_gpio, anode_net, r_in, r_pu, d_prot, ox, oy, desc in opto_specs:
         specs.append(CompSpec(
-            ref=u_ref, value="EL357N(C)(TA)-G",
+            ref=u_ref, value="TLP185(GB-TPL,SE)",
             lib="Package_SO.pretty", fp_name="SOP-4_3.8x4.1mm_P2.54mm",
-            x=ox, y=oy, rot=0.0, mount="SMD", lcsc="C29981",
-            desc=f"Optoacoplador mini SOP-4 ({desc})",
+            x=ox, y=oy, rot=0.0, mount="SMD", lcsc="C7240",
+            desc=f"Optoacoplador Toshiba SOP-4 -55..110C ({desc})",
             pad_nets={"1": anode_net, "2": src_k, "3": "GND", "4": out_gpio},
             ref_offset=(0.0, 0.0),
         ))
@@ -329,8 +329,8 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="C2", value="100nF",
         lib="Capacitor_SMD.pretty", fp_name="C_0805_2012Metric",
-        x=39.2, y=55.0, rot=0.0, mount="SMD", lcsc="C38141",
-        desc="Desacoplo alta frecuencia entrada Buck",
+        x=39.2, y=55.0, rot=0.0, mount="SMD", lcsc="C49678",
+        desc="Desacoplo alta frecuencia entrada Buck (Basic Part)",
         pad_nets={"1": "+12V_PROT", "2": "GND"},
         ref_offset=(-3.2, 0.0),
     ))
@@ -372,8 +372,8 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="C4", value="100nF",
         lib="Capacitor_SMD.pretty", fp_name="C_0805_2012Metric",
-        x=44.9, y=65.0, rot=90.0, mount="SMD", lcsc="C38141",
-        desc="Desacoplo 5V salida Buck",
+        x=44.9, y=65.0, rot=90.0, mount="SMD", lcsc="C49678",
+        desc="Desacoplo 5V salida Buck (Basic Part)",
         pad_nets={"1": "+5V", "2": "GND"},
         ref_offset=(0.0, -2.6),
     ))
@@ -406,8 +406,8 @@ def build_specs() -> list[CompSpec]:
     specs.append(CompSpec(
         ref="C5", value="100nF",
         lib="Capacitor_SMD.pretty", fp_name="C_0805_2012Metric",
-        x=50.0, y=74.6, rot=0.0, mount="SMD", lcsc="C38141",
-        desc="Filtro RC voltímetro ADC",
+        x=50.0, y=74.6, rot=0.0, mount="SMD", lcsc="C49678",
+        desc="Filtro RC voltímetro ADC (Basic Part)",
         pad_nets={"1": "ADC_VBAT", "2": "GND"},
         ref_offset=(-1.2, 1.7),
     ))
@@ -476,10 +476,10 @@ def build_specs() -> list[CompSpec]:
         ref_offset=(0.0, -1.7),
     ))
     specs.append(CompSpec(
-        ref="LED1", value="LED_Blue_0805",
+        ref="LED1", value="LED_Green_0805",
         lib="LED_SMD.pretty", fp_name="LED_0805_2012Metric",
-        x=63.7, y=75.6, rot=0.0, mount="SMD", lcsc="C2293",
-        desc="LED indicador estado PCB (cátodo pad 1 = GND)",
+        x=63.7, y=75.6, rot=0.0, mount="SMD", lcsc="C2297",
+        desc="LED indicador estado PCB verde esmeralda (Basic Part, cátodo pad 1 = GND)",
         pad_nets={"1": "GND", "2": "LED_ANODE"},
         ref_offset=(0.0, 2.0),
     ))
