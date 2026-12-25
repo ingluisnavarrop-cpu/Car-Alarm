@@ -37,8 +37,8 @@ public sealed class MainActivity : Activity
     private TextView _headerTitle = null!;
     private TextView _clockText = null!;
 
-    private readonly View[] _tabViews = new View[4];
-    private readonly NavTabButton[] _navTabs = new NavTabButton[4];
+    private readonly View[] _tabViews = new View[5];
+    private readonly NavTabButton[] _navTabs = new NavTabButton[5];
     private int _activeTabIndex;
 
     // Tab 0 — Control (Control Remoto + Panel Tacoma)
@@ -57,11 +57,15 @@ public sealed class MainActivity : Activity
     private TextView _footerStatusText = null!;
     private TextView _footerMetaText = null!;
 
-    // Tab 1 — Funciones Genius G24 SE + Autoinducción + ESP32 Co-piloto
+    // Tab 1 — Co-Piloto ESP32 (BLE GATT Fase 2)
     private TextView _esp32StatusText = null!;
     private TextView _esp32ConnectBtn = null!;
     private TextView _esp32TelemetryText = null!;
     private TextView _esp32EventText = null!;
+    private Switch _esp32AutoArriveSwitch = null!;
+    private readonly List<string> _esp32LogBuffer = new();
+
+    // Tab 2 — Funciones Genius G24 SE + Autoinducción
     private TextView _btn3OptMute = null!;
     private TextView _btn3OptFind = null!;
     private TextView _btn3SummaryText = null!;
@@ -216,12 +220,13 @@ public sealed class MainActivity : Activity
         topDivider.SetBackgroundColor(UiHelpers.CardBorder);
         shell.AddView(topDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Math.Max(1, UiHelpers.Dp(this, 0.75f))));
 
-        // Contenedor central de 4 pestañas
+        // Contenedor central de 5 pestañas
         var tabHost = new FrameLayout(this);
         _tabViews[0] = BuildControlTab();
-        _tabViews[1] = WrapInScroll(BuildFunctionsTab());
-        _tabViews[2] = WrapInScroll(BuildManualTab());
-        _tabViews[3] = WrapInScroll(BuildSettingsTab());
+        _tabViews[1] = WrapInScroll(BuildCopilotTab());
+        _tabViews[2] = WrapInScroll(BuildFunctionsTab());
+        _tabViews[3] = WrapInScroll(BuildManualTab());
+        _tabViews[4] = WrapInScroll(BuildSettingsTab());
 
         for (int i = 0; i < _tabViews.Length; i++)
         {
@@ -306,6 +311,7 @@ public sealed class MainActivity : Activity
         (string label, NavIconKind icon)[] items =
         {
             ("Control", NavIconKind.Control),
+            ("Co-Piloto", NavIconKind.Copilot),
             ("Funciones", NavIconKind.Functions),
             ("Manual", NavIconKind.Manual),
             ("Ajustes", NavIconKind.Settings),
@@ -325,7 +331,7 @@ public sealed class MainActivity : Activity
 
     private void SelectTab(int index)
     {
-        int next = Math.Clamp(index, 0, 3);
+        int next = Math.Clamp(index, 0, _tabViews.Length - 1);
         if (next == 0 && _activeTabIndex == 0 && !_prefs.UseKeyFobHome)
         {
             _prefs.UseKeyFobHome = true;
@@ -508,45 +514,108 @@ public sealed class MainActivity : Activity
     // -------------------------------------------------------------------------
     // TAB 1: FUNCIONES GENIUS G24 SE + AUTOINDUCCIÓN 0xE0
     // -------------------------------------------------------------------------
+    private LinearLayout BuildCopilotTab()
+    {
+        int dp6 = UiHelpers.Dp(this, 6);
+        int dp8 = UiHelpers.Dp(this, 8);
+        int dp10 = UiHelpers.Dp(this, 10);
+
+        var col = new LinearLayout(this)
+        {
+            Orientation = Orientation.Vertical,
+        };
+
+        // 1. Enlace BLE GATT + Telemetria en vivo
+        LinearLayout cardLink = CreateSectionCard("CO-PILOTO ESP32 · TELEMETRÍA EN VIVO", UiHelpers.AccentEmerald);
+        var espTopRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        espTopRow.SetGravity(GravityFlags.CenterVertical);
+
+        _esp32StatusText = UiHelpers.CreateText(this, "Desconectado", 12.5f, UiHelpers.TextSecondary, UiHelpers.FontMedium);
+        espTopRow.AddView(_esp32StatusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
+
+        _esp32ConnectBtn = CreateActionPillButton("Conectar", UiHelpers.AccentEmerald, ToggleEsp32Connection);
+        espTopRow.AddView(_esp32ConnectBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        cardLink.AddView(espTopRow);
+
+        _esp32TelemetryText = UiHelpers.CreateText(this, "Conecta a TacomaAlarm-ESP32 para ver batería, puertas, cofre, ignición, temperatura y RSSI en vivo.", 11.5f, UiHelpers.AccentCyan, UiHelpers.FontMono);
+        _esp32TelemetryText.SetPadding(dp10, dp8, dp10, dp8);
+        _esp32TelemetryText.Background = UiHelpers.CreateRoundedCard(Color.Argb(200, 11, 17, 33), UiHelpers.CardBorder, 10f, this);
+        var telLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
+        telLp.SetMargins(0, dp8, 0, 0);
+        cardLink.AddView(_esp32TelemetryText, telLp);
+        col.AddView(cardLink, MarginBottom(12));
+
+        // 2. Panel de Reles K1..K4 (2x2)
+        LinearLayout cardRelays = CreateSectionCard("SALIDAS AISLADAS · RELÉS K1–K4", UiHelpers.AccentCyan);
+        cardRelays.AddView(CreateBodyText("Control directo independiente de la central Genius (cierre de seguros sin armar alarma, luces y salida auxiliar)."));
+
+        var rRow1 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        rRow1.AddView(CreateActionPillButton("🔒 Solo Seguros (K1)", UiHelpers.AccentCyan, () => SendEsp32Action(Esp32Command.LockDoorsOnly, "Cerrar solo seguros")), CreateRowWeightParams(0, 4));
+        rRow1.AddView(CreateActionPillButton("🔓 Abrir Seguros (K2)", UiHelpers.AccentEmerald, () => SendEsp32Action(Esp32Command.UnlockDoorsOnly, "Abrir solo seguros")), CreateRowWeightParams(4, 0));
+        cardRelays.AddView(rRow1, MarginBottom(8));
+
+        var rRow2 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        rRow2.AddView(CreateActionPillButton("💡 Luces Bienv. (K3)", UiHelpers.AccentAmber, () => SendEsp32Action(Esp32Command.FlashLights, "Luces de bienvenida")), CreateRowWeightParams(0, 4));
+        rRow2.AddView(CreateActionPillButton("⚡ Auxiliar (K4)", Color.Rgb(192, 132, 252), () => SendEsp32Action(Esp32Command.AuxPulse, "Pulso salida auxiliar K4")), CreateRowWeightParams(4, 0));
+        cardRelays.AddView(rRow2);
+        col.AddView(cardRelays, MarginBottom(12));
+
+        // 3. Enlace Casa / NovaDomos (ESP-NOW)
+        LinearLayout cardNova = CreateSectionCard("ENLACE NOVADOMOS · ESP-NOW", Color.Rgb(56, 189, 248));
+        cardNova.AddView(CreateBodyText("Envía avisos cifrados (HMAC-256) directamente a tu centralita NovaDomos en casa sin usar internet ni SIM 4G."));
+
+        var arriveBtn = CreateActionPillButton("🏠 LLEGANDO A CASA (AVISO MANUAL)", Color.Rgb(56, 189, 248), () => SendEsp32Action(Esp32Command.ArrivingHome, "Aviso Llegando a Casa → NovaDomos"));
+        cardNova.AddView(arriveBtn, MarginBottom(8));
+
+        _esp32AutoArriveSwitch = CreateSwitchRow(
+            cardNova,
+            "Aviso automático al llegar",
+            "Envía 'Llegando a casa' al acercarse con Ignición ON (defecto: OFF / solo manual)").SwitchControl;
+        _esp32AutoArriveSwitch.CheckedChange += (_, e) =>
+        {
+            if (_suppressSwitchEvents) return;
+            if (Esp32GattClient.Instance.State != Esp32ConnectionState.Connected)
+            {
+                SetSwitchCheckedSafely(_esp32AutoArriveSwitch, !e.IsChecked);
+                Toast.MakeText(this, "Conecta primero a la ESP32 para cambiar este ajuste", ToastLength.Short)?.Show();
+                return;
+            }
+            SendEsp32Action(Esp32Command.SetAutoArrive, e.IsChecked ? "Auto-aviso al llegar: ON" : "Auto-aviso al llegar: OFF (solo manual)", (byte)(e.IsChecked ? 1 : 0));
+        };
+        col.AddView(cardNova, MarginBottom(12));
+
+        // 4. Bitacora LittleFS + Mantenimiento OTA
+        LinearLayout cardLog = CreateSectionCard("BITÁCORA LITTLEFS & MANTENIMIENTO", UiHelpers.AccentAmber);
+        _esp32EventText = UiHelpers.CreateText(this, "Último evento: —", 11f, UiHelpers.TextSecondary, UiHelpers.FontMono);
+        _esp32EventText.SetPadding(dp10, dp8, dp10, dp8);
+        _esp32EventText.Background = UiHelpers.CreateRoundedCard(Color.Argb(200, 11, 17, 33), UiHelpers.CardBorder, 10f, this);
+        cardLog.AddView(_esp32EventText, MarginBottom(8));
+
+        var logBtnRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        logBtnRow.AddView(CreateActionPillButton("📜 Historial", UiHelpers.AccentCyan, () =>
+        {
+            _esp32LogBuffer.Clear();
+            SendEsp32Action(Esp32Command.GetLog, "Cargando historial LittleFS...");
+        }), CreateRowWeightParams(0, 3));
+        logBtnRow.AddView(CreateActionPillButton("🧹 Limpiar", UiHelpers.TextSecondary, () =>
+        {
+            _esp32LogBuffer.Clear();
+            _esp32EventText.Text = "Historial limpiado.";
+            SendEsp32Action(Esp32Command.ClearLog, "Historial LittleFS borrado");
+        }), CreateRowWeightParams(3, 3));
+        logBtnRow.AddView(CreateActionPillButton("📶 OTA (3m)", UiHelpers.AccentAmber, () => SendEsp32Action(Esp32Command.StartOta, "Portal OTA Wi-Fi (3 min)", 3)), CreateRowWeightParams(3, 0));
+        cardLog.AddView(logBtnRow);
+        col.AddView(cardLog, MarginBottom(12));
+
+        return col;
+    }
+
     private LinearLayout BuildFunctionsTab()
     {
         var col = new LinearLayout(this)
         {
             Orientation = Orientation.Vertical,
         };
-
-        // Card Fase 2: Co-piloto ESP32 BLE GATT (telemetria en vivo + Solo Seguros + NovaDomos)
-        LinearLayout cardEsp = CreateSectionCard("CO-PILOTO ESP32 · BLE GATT (FASE 2)", UiHelpers.AccentEmerald);
-        var espTopRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        espTopRow.SetGravity(GravityFlags.CenterVertical);
-
-        _esp32StatusText = UiHelpers.CreateText(this, "Desconectado", 12f, UiHelpers.TextSecondary, UiHelpers.FontMedium);
-        espTopRow.AddView(_esp32StatusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
-
-        _esp32ConnectBtn = CreateActionPillButton("Conectar", UiHelpers.AccentEmerald, ToggleEsp32Connection);
-        espTopRow.AddView(_esp32ConnectBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
-        cardEsp.AddView(espTopRow);
-
-        _esp32TelemetryText = UiHelpers.CreateText(this, "Conecta a TacomaAlarm-ESP32 para ver batería, puertas, ignición y RSSI en vivo.", 11.5f, UiHelpers.AccentCyan, UiHelpers.FontMono);
-        _esp32TelemetryText.SetPadding(UiHelpers.Dp(this, 10), UiHelpers.Dp(this, 8), UiHelpers.Dp(this, 10), UiHelpers.Dp(this, 8));
-        _esp32TelemetryText.Background = UiHelpers.CreateRoundedCard(Color.Argb(200, 11, 17, 33), UiHelpers.CardBorder, 10f, this);
-        var telLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
-        telLp.SetMargins(0, UiHelpers.Dp(this, 8), 0, UiHelpers.Dp(this, 8));
-        cardEsp.AddView(_esp32TelemetryText, telLp);
-
-        var espRow1 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        espRow1.AddView(CreateActionPillButton("🔒 Solo Seguros", UiHelpers.AccentCyan, () => SendEsp32Action(Esp32Command.LockDoorsOnly, "Cerrar solo seguros")), CreateRowWeightParams(0, 4));
-        espRow1.AddView(CreateActionPillButton("🔓 Abrir Seguros", UiHelpers.AccentEmerald, () => SendEsp32Action(Esp32Command.UnlockDoorsOnly, "Abrir solo seguros")), CreateRowWeightParams(4, 0));
-        cardEsp.AddView(espRow1, MarginBottom(6));
-
-        var espRow2 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        espRow2.AddView(CreateActionPillButton("💡 Luces Bienv.", UiHelpers.AccentAmber, () => SendEsp32Action(Esp32Command.FlashLights, "Luces de bienvenida")), CreateRowWeightParams(0, 4));
-        espRow2.AddView(CreateActionPillButton("🏠 Llegando a Casa", Color.Rgb(56, 189, 248), () => SendEsp32Action(Esp32Command.ArrivingHome, "Aviso Llegando a Casa (NovaDomos)")), CreateRowWeightParams(4, 0));
-        cardEsp.AddView(espRow2, MarginBottom(6));
-
-        _esp32EventText = UiHelpers.CreateText(this, "Último evento: —", 11f, UiHelpers.TextSecondary, UiHelpers.FontMono);
-        cardEsp.AddView(_esp32EventText);
-        col.AddView(cardEsp, MarginBottom(12));
 
         // Card selector de byte para Botón 3 (*)
         LinearLayout cardMap = CreateSectionCard("MACROS SECUENCIALES · GENIUS G24 SE", UiHelpers.AccentCyan);
@@ -1627,7 +1696,9 @@ public sealed class MainActivity : Activity
 
     private void HandleEsp32EventLog(string line)
     {
-        _esp32EventText.Text = $"Último evento: {line}";
+        if (_esp32LogBuffer.Count >= 8) _esp32LogBuffer.RemoveAt(0);
+        _esp32LogBuffer.Add(line);
+        _esp32EventText.Text = string.Join("\n", _esp32LogBuffer);
     }
 
     private void RefreshEsp32Ui()
@@ -1647,16 +1718,21 @@ public sealed class MainActivity : Activity
             string bat = t.HasVehiclePower ? $"{t.BatteryVolts:F2}V" : "USB";
             string temp = t.HasTemperature ? $" · {t.TemperatureC:F1}°C" : "";
             string nova = t.NovaConfigured ? " · NovaDomos OK" : "";
+            string ota = t.OtaActive ? " · OTA ON" : "";
             _esp32TelemetryText.Text =
-                $"Bat: {bat} · RSSI: {t.Rssi} dBm{temp}{nova}\n" +
+                $"Bat: {bat} · RSSI: {t.Rssi} dBm{temp}{nova}{ota}\n" +
                 $"Ign: {(t.IgnitionOn ? "ON" : "OFF")} · Ptas: {(t.DoorOpen ? "ABIERTA" : "OK")} · Cofre: {(t.HoodOpen ? "ABIERTO" : "OK")} · Arm: {(t.Armed ? "SÍ" : "NO")}";
+            SetSwitchCheckedSafely(_esp32AutoArriveSwitch, t.AutoArriveOn);
         }
         else if (client.State == Esp32ConnectionState.Disconnected)
         {
-            _esp32TelemetryText.Text = "Conecta a TacomaAlarm-ESP32 para ver batería, puertas, ignición y RSSI en vivo.";
+            _esp32TelemetryText.Text = "Conecta a TacomaAlarm-ESP32 para ver batería, puertas, cofre, ignición, temperatura y RSSI en vivo.";
         }
 
-        _esp32EventText.Text = $"Último evento: {client.LastEventLine}";
+        if (_esp32LogBuffer.Count == 0)
+        {
+            _esp32EventText.Text = $"Último evento: {client.LastEventLine}";
+        }
     }
 
     private void RequestBlePermissionsIfNeeded()
@@ -2149,6 +2225,7 @@ public sealed class MainActivity : Activity
     private enum NavIconKind
     {
         Control,
+        Copilot,
         Functions,
         Manual,
         Settings,
@@ -2240,6 +2317,23 @@ public sealed class MainActivity : Activity
                     path.LineTo(cx - r * 0.85f, cy - r * 0.42f);
                     path.Close();
                     canvas.DrawPath(path, _paint);
+                    break;
+                }
+                case NavIconKind.Copilot:
+                {
+                    // Icono microchip / modulo ESP32
+                    float half = r * 0.56f;
+                    canvas.DrawRoundRect(new RectF(cx - half, cy - half, cx + half, cy + half), 2.5f * dp, 2.5f * dp, _paint);
+                    float pin = r * 0.28f;
+                    float off = half * 0.45f;
+                    canvas.DrawLine(cx - off, cy - half, cx - off, cy - half - pin, _paint);
+                    canvas.DrawLine(cx + off, cy - half, cx + off, cy - half - pin, _paint);
+                    canvas.DrawLine(cx - off, cy + half, cx - off, cy + half + pin, _paint);
+                    canvas.DrawLine(cx + off, cy + half, cx + off, cy + half + pin, _paint);
+                    canvas.DrawLine(cx - half, cy - off, cx - half - pin, cy - off, _paint);
+                    canvas.DrawLine(cx - half, cy + off, cx - half - pin, cy + off, _paint);
+                    canvas.DrawLine(cx + half, cy - off, cx + half + pin, cy - off, _paint);
+                    canvas.DrawLine(cx + half, cy + off, cx + half + pin, cy + off, _paint);
                     break;
                 }
                 case NavIconKind.Functions:
