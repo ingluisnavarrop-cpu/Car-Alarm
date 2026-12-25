@@ -1,0 +1,65 @@
+========================================================================
+ GUIA RAPIDA: REPLICAR LLAVE TACOMA <-> NOVADOMOS EN TU OTRA PC
+========================================================================
+Fecha: 2026-12-25
+Aplica cuando quieras compilar o actualizar por OTA el firmware de
+NovaDomos (CrowSmartAlarm) desde tu segunda PC.
+
+¿POR QUE HAY QUE HACER ESTO?
+----------------------------
+Por seguridad, el archivo "secrets.h" NO se sube a GitHub (.gitignore).
+Por eso, cuando hagas "git pull" en tu otra PC, el codigo si llegara
+actualizado, pero la linea TACOMA_HMAC_KEY_HEX no estara todavia en el
+"secrets.h" de la otra PC.
+
+------------------------------------------------------------------------
+ PASO 1: OBTENER LA LINEA DE LA LLAVE (2 formas, elige la mas comoda)
+------------------------------------------------------------------------
+OPCION A (Desde esta PC actual):
+  1. Abre el archivo:
+     C:\Proyectos\Active\CrowSmartAlarm\firmware\include\secrets.h
+  2. Baja hasta el final y copia la linea completa:
+     #define TACOMA_HMAC_KEY_HEX "................................"
+  3. Llevatela a la otra PC en un USB o en tu gestor de contraseñas.
+
+OPCION B (Directo desde la ESP32 de la Tacoma conectada por USB):
+  1. Conecta la ESP32 de la Tacoma por USB-C en cualquier PC.
+  2. Abre el Monitor Serie a 115200 baudios y escribe:
+     key
+  3. La ESP32 te imprimira:
+     [SEC] KEY_HEX=<64 caracteres hex>
+  4. Copia esos 64 caracteres para el Paso 2.
+
+------------------------------------------------------------------------
+ PASO 2: PEGAR LA LLAVE EN TU OTRA PC
+------------------------------------------------------------------------
+  1. En tu otra PC, actualiza ambos repositorios:
+       cd "C:\Proyectos\Active\Car Alarm"       -> git pull
+       cd "C:\Proyectos\Active\CrowSmartAlarm"  -> git pull
+  2. Abre en tu otra PC el archivo:
+       C:\Proyectos\Active\CrowSmartAlarm\firmware\include\secrets.h
+  3. Al final del archivo, pega la linea exacta:
+       #define TACOMA_HMAC_KEY_HEX "<PEGA_AQUI_LOS_64_CARACTERES_HEX>"
+  4. Guarda el archivo. ¡Listo! Ya puedes compilar y subir OTA desde
+     cualquiera de tus dos PCs sin perder el emparejamiento.
+
+------------------------------------------------------------------------
+ DATOS DE REFERENCIA DEL EMPAREJAMIENTO ACTUAL (SIN SECRETOS)
+------------------------------------------------------------------------
+  - NovaDomos_Centralita IP fija  : 192.168.1.210
+  - NovaDomos_Centralita MAC WiFi : 30:76:F5:A7:52:C0
+  - Canal Wi-Fi confirmado        : 1 (recomendado fijarlo en el router)
+  - TacomaAlarm ESP32 MAC BLE     : 20:50:0d:da:45:fe
+  - Topicos MQTT en HiveMQ Cloud  : casa/tacoma/state  (estado retenido)
+                                    casa/tacoma/alert  (alertas/llegada)
+
+COMANDOS UTILES POR SERIAL (115200 baud) EN LA ESP32 DE LA TACOMA:
+  s                  -> Ver estado general, huella HMAC y config ESP-NOW
+  key                -> Mostrar llave HMAC-256 (64 hex) para respaldo
+  m 30:76:F5:A7:52:C0 -> Configurar MAC de NovaDomos en NVS
+  c 1                -> Configurar canal Wi-Fi (1..13) en NVS
+  t                  -> Enviar ping ESP-NOW de prueba (debe dar ACK_OK)
+  arrive             -> Enviar aviso manual "Llegando a casa"
+  arrive auto on/off -> Activar o desactivar aviso automatico (default OFF)
+  ota / ota off      -> Abrir o cerrar portal OTA Wi-Fi por 3 minutos
+========================================================================
