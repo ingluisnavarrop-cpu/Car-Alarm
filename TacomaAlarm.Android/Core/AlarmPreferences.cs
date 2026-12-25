@@ -83,6 +83,7 @@ public sealed class AlarmPreferences
     private const string KeyEsp32Mac = "esp32_ble_mac";
     private const string KeyEsp32HmacKeyHex = "esp32_hmac_key_hex";
     private const string KeyEsp32CmdCounter = "esp32_cmd_counter";
+    private const string KeyEsp32AutoConnect = "esp32_auto_connect";
 
     private readonly ISharedPreferences _prefs;
 
@@ -546,6 +547,12 @@ public sealed class AlarmPreferences
     {
         get => unchecked((uint)_prefs.GetInt(KeyEsp32CmdCounter, 0));
         set => _prefs.Edit()!.PutInt(KeyEsp32CmdCounter, unchecked((int)value))!.Commit();
+    }
+
+    public bool Esp32AutoConnect
+    {
+        get => _prefs.GetBoolean(KeyEsp32AutoConnect, false);
+        set => _prefs.Edit()!.PutBoolean(KeyEsp32AutoConnect, value)!.Commit();
     }
 
     public uint NextEsp32CmdCounter()

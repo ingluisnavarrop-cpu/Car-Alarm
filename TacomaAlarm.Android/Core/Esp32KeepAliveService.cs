@@ -1,0 +1,135 @@
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.OS;
+
+namespace TacomaAlarm.AndroidApp.Core;
+
+/// <summary>
+/// Foreground Service ligero (connectedDevice) para mantener viva la conexión BLE GATT
+/// con la ESP32 cuando el usuario sale de TacomaAlarm o apaga la pantalla en Android 12–16.
+/// </summary>
+[Service(
+    Name = "com.tacoma97.caralarm.Esp32KeepAliveService",
+    Exported = false,
+    ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
+public sealed class Esp32KeepAliveService : Service
+{
+    private const string ChannelId = "tacoma_esp32_channel";
+    private const int NotificationId = 9703;
+
+    public override IBinder? OnBind(Intent? intent) => null;
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        EnsureNotificationChannel();
+        PromoteToForeground("Co-Piloto ESP32 en enlace...");
+        Esp32GattClient.Instance.OnStateChanged += HandleEsp32StateChanged;
+    }
+
+    public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
+    {
+        var prefs = new AlarmPreferences(this);
+        PromoteToForeground(Esp32GattClient.Instance.StatusText);
+
+        if (!prefs.Esp32AutoConnect || !BleTransmitter.HasConnectPermission(this))
+        {
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
+
+        if (Esp32GattClient.Instance.State == Esp32ConnectionState.Disconnected)
+        {
+            Esp32GattClient.Instance.Connect(this, prefs.Esp32Mac);
+        }
+
+        return StartCommandResult.Sticky;
+    }
+
+    public override void OnDestroy()
+    {
+        Esp32GattClient.Instance.OnStateChanged -= HandleEsp32StateChanged;
+        base.OnDestroy();
+    }
+
+    private void HandleEsp32StateChanged(Esp32ConnectionState state, string text)
+    {
+        try
+        {
+            var mgr = (NotificationManager?)GetSystemService(NotificationService);
+            mgr?.Notify(NotificationId, BuildNotification(text));
+        }
+        catch { }
+    }
+
+    private void PromoteToForeground(string statusText)
+    {
+        Notification notification = BuildNotification(statusText);
+        if (OperatingSystem.IsAndroidVersionAtLeast(29))
+        {
+            StartForeground(NotificationId, notification, ForegroundService.TypeConnectedDevice);
+        }
+        else
+        {
+            StartForeground(NotificationId, notification);
+        }
+    }
+
+    private Notification BuildNotification(string statusText)
+    {
+        var launchIntent = PackageManager?.GetLaunchIntentForPackage(PackageName ?? string.Empty);
+        var pendingIntent = launchIntent is null
+            ? null
+            : PendingIntent.GetActivity(this, 0, launchIntent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+
+        var builder = new Notification.Builder(this, ChannelId)
+            .SetContentTitle("Tacoma '97 · Co-Piloto ESP32")
+            .SetContentText(string.IsNullOrWhiteSpace(statusText) ? "Enlace BLE activo" : statusText)
+            .SetSmallIcon(Resource.Mipmap.ic_launcher)
+            .SetOngoing(true)
+            .SetOnlyAlertOnce(true);
+
+        if (pendingIntent is not null)
+        {
+            builder.SetContentIntent(pendingIntent);
+        }
+
+        return builder.Build();
+    }
+
+    private void EnsureNotificationChannel()
+    {
+        var mgr = (NotificationManager?)GetSystemService(NotificationService);
+        if (mgr is null || mgr.GetNotificationChannel(ChannelId) is not null) return;
+
+        var ch = new NotificationChannel(ChannelId, "Co-Piloto ESP32", NotificationImportance.Min)
+        {
+            Description = "Mantiene activa la conexión BLE con la ESP32 de la Tacoma en segundo plano",
+        };
+        ch.SetShowBadge(false);
+        mgr.CreateNotificationChannel(ch);
+    }
+
+    public static void SyncServiceState(Context context)
+    {
+        var prefs = new AlarmPreferences(context);
+        var intent = new Intent(context, typeof(Esp32KeepAliveService));
+        if (prefs.Esp32AutoConnect && BleTransmitter.HasConnectPermission(context))
+        {
+            try
+            {
+                context.StartForegroundService(intent);
+            }
+            catch { }
+        }
+        else
+        {
+            try
+            {
+                context.StopService(intent);
+            }
+            catch { }
+        }
+    }
+}

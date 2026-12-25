@@ -49,6 +49,8 @@ public sealed class Esp32GattClient
     private byte[]? _currentNonce;
     private Context? _appContext;
     private bool _readNonceAfterNotify;
+    private bool _userRequestedDisconnect;
+    private string? _lastTargetMac;
 
     public Esp32ConnectionState State { get; private set; } = Esp32ConnectionState.Disconnected;
     public Esp32Telemetry? LastTelemetry { get; private set; }
@@ -62,7 +64,7 @@ public sealed class Esp32GattClient
 
     private Esp32GattClient() { }
 
-    public void Connect(Context context, string? targetMac)
+    public void Connect(Context context, string? targetMac, bool useAutoConnect = false)
     {
         if (!BleTransmitter.HasConnectPermission(context))
         {
@@ -70,6 +72,8 @@ public sealed class Esp32GattClient
             return;
         }
 
+        _userRequestedDisconnect = false;
+        _lastTargetMac = targetMac;
         _appContext = context.ApplicationContext ?? context;
         var mgr = (BluetoothManager?)_appContext.GetSystemService(Context.BluetoothService);
         var adapter = mgr?.Adapter;
@@ -89,7 +93,7 @@ public sealed class Esp32GattClient
                 BluetoothDevice? dev = adapter.GetRemoteDevice(cleanMac);
                 if (dev is not null)
                 {
-                    ConnectToDevice(dev, $"Conectando a {cleanMac}...");
+                    ConnectToDevice(dev, useAutoConnect ? $"Esperando {cleanMac}..." : $"Conectando a {cleanMac}...", useAutoConnect);
                     return;
                 }
             }
@@ -104,6 +108,7 @@ public sealed class Esp32GattClient
 
     public void Disconnect()
     {
+        _userRequestedDisconnect = true;
         DisconnectInternal(notify: true);
     }
 
@@ -214,7 +219,7 @@ public sealed class Esp32GattClient
         }
     }
 
-    private void ConnectToDevice(BluetoothDevice device, string msg)
+    private void ConnectToDevice(BluetoothDevice device, string msg, bool useAutoConnect = false)
     {
         StopScan();
         if (_appContext is null) return;
@@ -223,7 +228,7 @@ public sealed class Esp32GattClient
         _gattCallback = new GattCallbackImpl(this);
         try
         {
-            _gatt = device.ConnectGatt(_appContext, false, _gattCallback, BluetoothTransports.Le);
+            _gatt = device.ConnectGatt(_appContext, useAutoConnect, _gattCallback, BluetoothTransports.Le);
             if (_gatt is null)
             {
                 UpdateState(Esp32ConnectionState.Disconnected, "No se pudo abrir enlace GATT");
@@ -411,6 +416,24 @@ public sealed class Esp32GattClient
             else
             {
                 _owner.DisconnectInternal(notify: false);
+                if (!_owner._userRequestedDisconnect && _owner._appContext is not null)
+                {
+                    var prefs = new AlarmPreferences(_owner._appContext);
+                    if (prefs.Esp32AutoConnect)
+                    {
+                        _owner.UpdateState(Esp32ConnectionState.Connecting, "Reconectando a ESP32...");
+                        _owner._mainHandler.PostDelayed(() =>
+                        {
+                            if (!_owner._userRequestedDisconnect
+                                && _owner.State != Esp32ConnectionState.Connected
+                                && _owner._appContext is not null)
+                            {
+                                _owner.Connect(_owner._appContext, _owner._lastTargetMac ?? prefs.Esp32Mac, useAutoConnect: true);
+                            }
+                        }, 2500);
+                        return;
+                    }
+                }
                 _owner.UpdateState(Esp32ConnectionState.Disconnected, "Desconectado");
             }
         }

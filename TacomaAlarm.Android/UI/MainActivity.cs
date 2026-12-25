@@ -154,6 +154,14 @@ public sealed class MainActivity : Activity
         base.OnResume();
         ShakeMonitorService.SyncServiceState(this);
         AutoInductionService.SyncServiceState(this);
+        Esp32KeepAliveService.SyncServiceState(this);
+        if (_prefs.Esp32AutoConnect
+            && Esp32GattClient.Instance.State == Esp32ConnectionState.Disconnected
+            && BleTransmitter.HasConnectPermission(this)
+            && BleTransmitter.IsBluetoothEnabled(this))
+        {
+            Esp32GattClient.Instance.Connect(this, _prefs.Esp32Mac);
+        }
         RefreshAllUi();
     }
 
@@ -1627,6 +1635,8 @@ public sealed class MainActivity : Activity
             || Esp32GattClient.Instance.State == Esp32ConnectionState.Connecting
             || Esp32GattClient.Instance.State == Esp32ConnectionState.Scanning)
         {
+            _prefs.Esp32AutoConnect = false;
+            Esp32KeepAliveService.SyncServiceState(this);
             Esp32GattClient.Instance.Disconnect();
             return;
         }
@@ -1644,7 +1654,9 @@ public sealed class MainActivity : Activity
             return;
         }
 
+        _prefs.Esp32AutoConnect = true;
         Esp32GattClient.Instance.Connect(this, _prefs.Esp32Mac);
+        Esp32KeepAliveService.SyncServiceState(this);
     }
 
     private void SendEsp32Action(Esp32Command cmd, string label, byte param = 0)
