@@ -112,8 +112,10 @@ bool Link::sendBurst(MsgType type, uint16_t batteryMv, uint8_t inputMask, uint8_
     WiFi.mode(WIFI_STA);
     WiFi.disconnect(false, true);
     esp_wifi_set_channel(m_channel, WIFI_SECOND_CHAN_NONE);
+    delay(20); // Estabilizar sintetizador RF antes del primer paquete ESP-NOW
 
     bool ok = false;
+    uint8_t attemptsUsed = 0;
     if (esp_now_init() == ESP_OK) {
         esp_now_register_send_cb(onEspNowSent);
 
@@ -123,14 +125,24 @@ bool Link::sendBurst(MsgType type, uint16_t batteryMv, uint8_t inputMask, uint8_
         peer.encrypt = false; // Autenticacion e integridad cubiertas por HMAC-SHA256 + seq
 
         if (esp_now_add_peer(&peer) == ESP_OK) {
-            g_txDone = false;
-            g_txOk   = false;
-            if (esp_now_send(m_peerMac, reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt)) == ESP_OK) {
-                uint32_t t0 = millis();
-                while (!g_txDone && (millis() - t0 < 120)) {
-                    delay(2);
+            constexpr uint8_t MAX_ATTEMPTS = 3;
+            for (uint8_t attempt = 1; attempt <= MAX_ATTEMPTS; ++attempt) {
+                attemptsUsed = attempt;
+                g_txDone = false;
+                g_txOk   = false;
+                if (esp_now_send(m_peerMac, reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt)) == ESP_OK) {
+                    uint32_t t0 = millis();
+                    while (!g_txDone && (millis() - t0 < 100)) {
+                        delay(2);
+                    }
+                    if (g_txDone && g_txOk) {
+                        ok = true;
+                        break;
+                    }
                 }
-                ok = g_txDone && g_txOk;
+                if (attempt < MAX_ATTEMPTS) {
+                    delay(30);
+                }
             }
         }
         esp_now_deinit();
@@ -139,10 +151,11 @@ bool Link::sendBurst(MsgType type, uint16_t batteryMv, uint8_t inputMask, uint8_
     // Apagar Wi-Fi inmediatamente (0 mA extra en reposo)
     WiFi.mode(WIFI_OFF);
 
-    Serial.printf("[ESPNOW] Burst type=0x%02X seq=%lu ch=%u -> %s\n",
+    Serial.printf("[ESPNOW] Burst type=0x%02X seq=%lu ch=%u (try=%u/3) -> %s\n",
                   pkt.msgType,
                   static_cast<unsigned long>(pkt.seq),
                   m_channel,
+                  attemptsUsed,
                   ok ? "ACK_OK" : "NO_ACK (NovaDomos fuera de rango o sin receptor aun)");
     return ok;
 }
