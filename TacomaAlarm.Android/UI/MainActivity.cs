@@ -163,6 +163,7 @@ public sealed class MainActivity : Activity
             Esp32GattClient.Instance.Connect(this, _prefs.Esp32Mac);
         }
         RefreshAllUi();
+        RefreshEsp32Ui();
     }
 
     protected override void OnStop()
@@ -1087,9 +1088,9 @@ public sealed class MainActivity : Activity
         // 4. Info App
         LinearLayout cardAbout = CreateSectionCard("SISTEMA Y SEGURIDAD", UiHelpers.AccentEmerald);
         cardAbout.AddView(CreateBodyText(
-            "Tacoma '97 · v1.3.0 (build 9)\n"
+            "Tacoma '97 · v1.4.3 (build 13)\n"
             + "Identidad y códigos locales · Zero Internet · Zero Ubicación GPS.\n"
-            + "Canal BLE 37 · Manufacturer ID 0xFFF0 · Flags 02 01 06."));
+            + "Fase 1: Canal BLE 37 (0xFFF0) · Fase 2: Co-Piloto ESP32 BLE GATT + HMAC-256."));
         col.AddView(cardAbout);
 
         return col;
@@ -1631,13 +1632,15 @@ public sealed class MainActivity : Activity
 
     private void ToggleEsp32Connection()
     {
-        if (Esp32GattClient.Instance.State == Esp32ConnectionState.Connected
+        if (_prefs.Esp32AutoConnect
+            || Esp32GattClient.Instance.State == Esp32ConnectionState.Connected
             || Esp32GattClient.Instance.State == Esp32ConnectionState.Connecting
             || Esp32GattClient.Instance.State == Esp32ConnectionState.Scanning)
         {
             _prefs.Esp32AutoConnect = false;
             Esp32KeepAliveService.SyncServiceState(this);
             Esp32GattClient.Instance.Disconnect();
+            RefreshEsp32Ui();
             return;
         }
 
@@ -1723,7 +1726,15 @@ public sealed class MainActivity : Activity
             ? UiHelpers.AccentEmerald
             : client.State == Esp32ConnectionState.Disconnected ? UiHelpers.TextSecondary : UiHelpers.AccentAmber);
 
-        _esp32ConnectBtn.Text = client.State == Esp32ConnectionState.Disconnected ? "Conectar" : "Desconectar";
+        bool isDisconnected = client.State == Esp32ConnectionState.Disconnected && !_prefs.Esp32AutoConnect;
+        _esp32ConnectBtn.Text = isDisconnected ? "Conectar" : "Desconectar";
+        Color btnAccent = isDisconnected ? UiHelpers.AccentEmerald : UiHelpers.AccentDanger;
+        _esp32ConnectBtn.SetTextColor(btnAccent);
+        _esp32ConnectBtn.Background = UiHelpers.CreateRoundedCard(
+            Color.Argb(180, btnAccent.R / 5, btnAccent.G / 5, btnAccent.B / 5),
+            btnAccent,
+            12f,
+            this);
 
         if (client.LastTelemetry is Esp32Telemetry t && client.State == Esp32ConnectionState.Connected)
         {

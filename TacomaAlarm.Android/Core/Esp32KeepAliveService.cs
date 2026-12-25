@@ -15,6 +15,7 @@ namespace TacomaAlarm.AndroidApp.Core;
     ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
 public sealed class Esp32KeepAliveService : Service
 {
+    public const string ActionDisconnect = "com.tacoma97.caralarm.ACTION_DISCONNECT_ESP32";
     private const string ChannelId = "tacoma_esp32_channel";
     private const int NotificationId = 9703;
 
@@ -31,6 +32,16 @@ public sealed class Esp32KeepAliveService : Service
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         var prefs = new AlarmPreferences(this);
+
+        if (intent?.Action == ActionDisconnect)
+        {
+            prefs.Esp32AutoConnect = false;
+            Esp32GattClient.Instance.Disconnect();
+            StopForeground(StopForegroundFlags.Remove);
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
+
         PromoteToForeground(Esp32GattClient.Instance.StatusText);
 
         if (!prefs.Esp32AutoConnect || !BleTransmitter.HasConnectPermission(this))
@@ -94,6 +105,20 @@ public sealed class Esp32KeepAliveService : Service
         {
             builder.SetContentIntent(pendingIntent);
         }
+
+        var disconnectIntent = new Intent(this, typeof(Esp32KeepAliveService));
+        disconnectIntent.SetAction(ActionDisconnect);
+        var disconnectPi = PendingIntent.GetService(
+            this,
+            1,
+            disconnectIntent,
+            PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+
+        var disconnectAction = new Notification.Action.Builder(
+            Android.Graphics.Drawables.Icon.CreateWithResource(this, Android.Resource.Drawable.IcMenuCloseClearCancel),
+            "Desconectar",
+            disconnectPi).Build();
+        builder.AddAction(disconnectAction);
 
         return builder.Build();
     }
