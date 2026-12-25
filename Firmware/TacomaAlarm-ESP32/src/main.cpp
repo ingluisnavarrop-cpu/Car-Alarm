@@ -62,6 +62,11 @@ static bool     g_autoArrive   = false; // Por defecto SOLO manual (usuario elig
 static uint32_t g_lastArrivePingMs = 0;
 static uint32_t g_arriveCooldownUntilMs = 0;
 
+// Heartbeat ultra-ligero de presencia hacia NovaDomos (cada 15 min, ~150 ms de radio)
+static constexpr uint32_t NOVA_HEARTBEAT_INTERVAL_MS = 900000UL;
+static uint32_t g_lastNovaHeartbeatMs = 0;
+static bool     g_initialHeartbeatSent = false;
+
 // Debounce de entradas (60 ms)
 static uint8_t  g_rawInputMask    = 0;
 static uint8_t  g_stableInputMask = 0;
@@ -701,6 +706,16 @@ void loop() {
                 recordEvent(TacomaBle::EVT_ARRIVING_HOME, "ARRIVING_HOME_AUTO");
                 g_arriveCooldownUntilMs = now + 600000UL; // 10 min cooldown tras llegar
             }
+        }
+    }
+
+    // Heartbeat de presencia hacia NovaDomos (1 al arrancar + cada 15 min, <0.02 mA promedio)
+    if (!g_ota.isActive() && g_espNow.isConfigured()) {
+        if ((!g_initialHeartbeatSent && now >= 4000UL) ||
+            (g_initialHeartbeatSent && (now - g_lastNovaHeartbeatMs >= NOVA_HEARTBEAT_INTERVAL_MS))) {
+            g_initialHeartbeatSent = true;
+            g_lastNovaHeartbeatMs  = now;
+            sendEspNowIfIdle(TacomaEspNow::MSG_HEARTBEAT, g_lastEvent);
         }
     }
 
