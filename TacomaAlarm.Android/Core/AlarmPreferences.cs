@@ -84,6 +84,8 @@ public sealed class AlarmPreferences
     private const string KeyEsp32HmacKeyHex = "esp32_hmac_key_hex";
     private const string KeyEsp32CmdCounter = "esp32_cmd_counter";
     private const string KeyEsp32AutoConnect = "esp32_auto_connect";
+    private const string KeyEsp32ProximityEnabled = "esp32_proximity_enabled";
+    private const string KeyEsp32ProximityPreset = "esp32_proximity_preset";
 
     private readonly ISharedPreferences _prefs;
 
@@ -554,6 +556,26 @@ public sealed class AlarmPreferences
         get => _prefs.GetBoolean(KeyEsp32AutoConnect, false);
         set => _prefs.Edit()!.PutBoolean(KeyEsp32AutoConnect, value)!.Commit();
     }
+
+    public bool Esp32ProximityEnabled
+    {
+        get => _prefs.GetBoolean(KeyEsp32ProximityEnabled, false);
+        set => _prefs.Edit()!.PutBoolean(KeyEsp32ProximityEnabled, value)!.Commit();
+    }
+
+    /// <summary>0 = Cerca (-60/-80), 1 = Normal (-65/-85), 2 = Amplia (-72/-90)</summary>
+    public int Esp32ProximityPreset
+    {
+        get => Math.Clamp(_prefs.GetInt(KeyEsp32ProximityPreset, 1), 0, 2);
+        set => _prefs.Edit()!.PutInt(KeyEsp32ProximityPreset, Math.Clamp(value, 0, 2))!.Commit();
+    }
+
+    public (int UnlockDbm, int LockDbm) GetEsp32ProximityThresholds() => Esp32ProximityPreset switch
+    {
+        0 => (-60, -80),
+        2 => (-72, -90),
+        _ => (-65, -85),
+    };
 
     public uint NextEsp32CmdCounter()
     {

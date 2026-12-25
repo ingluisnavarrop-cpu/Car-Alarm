@@ -106,4 +106,33 @@ if (!Esp32Protocol.TryParseTelemetry(rawTelemetry, out var tel)
     throw new Exception("Esp32Telemetry parsing mismatch.");
 }
 
-Console.WriteLine("OK: 20/20 vectores BLE (107EE97F68 + 677C897F03) + Fase 2 ESP32 HMAC-SHA256 & Telemetría pasaron.");
+// Pruebas Proximidad RSSI con histéresis y bloqueo por Ignición ON
+var prox = new Esp32ProximityEngine { UnlockThresholdDbm = -65, LockThresholdDbm = -85 };
+if (prox.Update(-55, ignitionOn: true, nowMs: 0) != ProximityAction.None
+    || prox.Update(-55, ignitionOn: true, nowMs: 5000) != ProximityAction.None)
+{
+    throw new Exception("Proximidad debe bloquearse cuando Ignición == ON.");
+}
+if (prox.Update(-58, ignitionOn: false, nowMs: 1000) != ProximityAction.None)
+{
+    throw new Exception("No debe abrir antes de sostener 2s.");
+}
+if (prox.Update(-58, ignitionOn: false, nowMs: 3100) != ProximityAction.UnlockDoorsOnly)
+{
+    throw new Exception("Debe abrir solo seguros tras sostener >= -65 dBm por 2s.");
+}
+// En banda muerta (-75 dBm) no debe disparar nada
+if (prox.Update(-75, ignitionOn: false, nowMs: 25000) != ProximityAction.None)
+{
+    throw new Exception("No debe disparar en banda muerta de histéresis.");
+}
+// Al alejarse por debajo de -85 dBm sostenido 8s tras cooldown -> cerrar solo seguros
+prox.Update(-95, ignitionOn: false, nowMs: 30000);
+prox.Update(-95, ignitionOn: false, nowMs: 31000);
+prox.Update(-95, ignitionOn: false, nowMs: 32000);
+if (prox.Update(-95, ignitionOn: false, nowMs: 41000) != ProximityAction.LockDoorsOnly)
+{
+    throw new Exception("Debe cerrar solo seguros tras sostener <= -85 dBm por 8s.");
+}
+
+Console.WriteLine("OK: 20/20 vectores BLE (107EE97F68 + 677C897F03) + Fase 2 ESP32 HMAC-SHA256, Telemetría y Proximidad RSSI pasaron.");

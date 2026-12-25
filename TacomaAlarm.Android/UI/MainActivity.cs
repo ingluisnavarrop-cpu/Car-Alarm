@@ -63,6 +63,9 @@ public sealed class MainActivity : Activity
     private TextView _esp32TelemetryText = null!;
     private TextView _esp32EventText = null!;
     private Switch _esp32AutoArriveSwitch = null!;
+    private Switch _esp32ProximitySwitch = null!;
+    private readonly TextView[] _esp32ProxPresetBtns = new TextView[3];
+    private TextView _esp32ProxStatusText = null!;
     private readonly List<string> _esp32LogBuffer = new();
 
     // Tab 2 — Funciones Genius G24 SE + Autoinducción
@@ -593,6 +596,39 @@ public sealed class MainActivity : Activity
         };
         col.AddView(cardNova, MarginBottom(12));
 
+        // 3B. Proximidad Manos Libres Real por RSSI (Solo Seguros, bloqueada con Ignicion ON)
+        LinearLayout cardProx = CreateSectionCard("PROXIMIDAD MANOS LIBRES · RSSI", UiHelpers.AccentEmerald);
+        _esp32ProximitySwitch = CreateSwitchRow(
+            cardProx,
+            "Abrir / Cerrar Solo Seguros por cercanía",
+            "Usa RSSI suavizado con histéresis. Se bloquea automáticamente si Ignición está ON.").SwitchControl;
+        _esp32ProximitySwitch.CheckedChange += (_, e) =>
+        {
+            if (_suppressSwitchEvents) return;
+            _prefs.Esp32ProximityEnabled = e.IsChecked;
+            RefreshEsp32ProximityUi();
+        };
+
+        cardProx.AddView(CreateLabelText("Sensibilidad de distancia (Abrir / Cerrar):"));
+        var proxRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        proxRow.SetPadding(0, dp6, 0, dp6);
+        string[] proxLabels = { "Cerca (-60/-80)", "Normal (-65/-85)", "Amplia (-72/-90)" };
+        for (int i = 0; i < 3; i++)
+        {
+            int presetIdx = i;
+            _esp32ProxPresetBtns[i] = CreatePillToggleButton(proxLabels[i], () =>
+            {
+                _prefs.Esp32ProximityPreset = presetIdx;
+                RefreshEsp32ProximityUi();
+            });
+            proxRow.AddView(_esp32ProxPresetBtns[i], CreateRowWeightParams(i == 0 ? 0 : 3, i == 2 ? 0 : 3));
+        }
+        cardProx.AddView(proxRow);
+
+        _esp32ProxStatusText = UiHelpers.CreateText(this, "Proximidad RSSI: OFF (control 100% manual)", 11f, UiHelpers.TextSecondary, UiHelpers.FontMono);
+        cardProx.AddView(_esp32ProxStatusText);
+        col.AddView(cardProx, MarginBottom(12));
+
         // 4. Bitacora LittleFS + Mantenimiento OTA
         LinearLayout cardLog = CreateSectionCard("BITÁCORA LITTLEFS & MANTENIMIENTO", UiHelpers.AccentAmber);
         _esp32EventText = UiHelpers.CreateText(this, "Último evento: —", 11f, UiHelpers.TextSecondary, UiHelpers.FontMono);
@@ -905,8 +941,9 @@ public sealed class MainActivity : Activity
 
         var espCfgBtns = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         espCfgBtns.SetPadding(0, dp8, 0, 0);
-        espCfgBtns.AddView(CreateActionPillButton("Guardar ESP32", UiHelpers.AccentEmerald, SaveEsp32Settings), CreateRowWeightParams(0, 4));
-        espCfgBtns.AddView(CreateActionPillButton("Portal OTA (3m)", UiHelpers.AccentAmber, () => SendEsp32Action(Esp32Command.StartOta, "Portal OTA Wi-Fi (3 min)", 3)), CreateRowWeightParams(4, 0));
+        espCfgBtns.AddView(CreateActionPillButton("📋 Pegar llave", UiHelpers.AccentCyan, PasteEsp32KeyFromClipboard), CreateRowWeightParams(0, 3));
+        espCfgBtns.AddView(CreateActionPillButton("Guardar ESP32", UiHelpers.AccentEmerald, SaveEsp32Settings), CreateRowWeightParams(3, 3));
+        espCfgBtns.AddView(CreateActionPillButton("🔒 HMAC Estricto", UiHelpers.AccentDanger, EnableStrictHmacOnEsp32), CreateRowWeightParams(3, 0));
         cardEspCfg.AddView(espCfgBtns);
         col.AddView(cardEspCfg, MarginBottom(12));
 
@@ -1088,9 +1125,9 @@ public sealed class MainActivity : Activity
         // 4. Info App
         LinearLayout cardAbout = CreateSectionCard("SISTEMA Y SEGURIDAD", UiHelpers.AccentEmerald);
         cardAbout.AddView(CreateBodyText(
-            "Tacoma '97 · v1.4.3 (build 13)\n"
+            "Tacoma '97 · v1.4.4 (build 14)\n"
             + "Identidad y códigos locales · Zero Internet · Zero Ubicación GPS.\n"
-            + "Fase 1: Canal BLE 37 (0xFFF0) · Fase 2: Co-Piloto ESP32 BLE GATT + HMAC-256."));
+            + "Fase 1: Canal BLE 37 (0xFFF0) · Fase 2: Co-Piloto ESP32 BLE GATT + HMAC-256 + RSSI."));
         col.AddView(cardAbout);
 
         return col;
@@ -1682,6 +1719,70 @@ public sealed class MainActivity : Activity
         }
     }
 
+    private void PasteEsp32KeyFromClipboard()
+    {
+        var clip = GetSystemService(ClipboardService) as Android.Content.ClipboardManager;
+        string? raw = clip?.PrimaryClip?.GetItemAt(0)?.CoerceToText(this)?.Trim();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            Toast.MakeText(this, "Portapapeles vacío", ToastLength.Short)?.Show();
+            return;
+        }
+        // Permite pegar directamente "[SEC] KEY_HEX=..." o la linea de secrets.h
+        string clean = raw.Replace("[SEC] KEY_HEX=", "", StringComparison.OrdinalIgnoreCase)
+                          .Replace("#define TACOMA_HMAC_KEY_HEX", "", StringComparison.OrdinalIgnoreCase)
+                          .Replace("\"", "")
+                          .Trim()
+                          .ToUpperInvariant();
+        _esp32KeyEdit.Text = clean;
+        Toast.MakeText(this, clean.Length == 64 ? "Llave 64 hex pegada. Pulsa 'Guardar ESP32'." : $"Texto pegado ({clean.Length} chars)", ToastLength.Short)?.Show();
+    }
+
+    private void EnableStrictHmacOnEsp32()
+    {
+        if (!Esp32Protocol.TryParseHexKey(_prefs.Esp32HmacKeyHex, out _))
+        {
+            Toast.MakeText(this, "Primero pega y guarda tu llave HMAC-256 (64 hex)", ToastLength.Long)?.Show();
+            return;
+        }
+        if (Esp32GattClient.Instance.State != Esp32ConnectionState.Connected)
+        {
+            Toast.MakeText(this, "Conecta primero a la ESP32 en la pestaña Co-Piloto", ToastLength.Short)?.Show();
+            return;
+        }
+        SendEsp32Action(Esp32Command.SetStrictAuth, "Modo Estricto HMAC-256 ACTIVADO en ESP32", 1);
+    }
+
+    private void RefreshEsp32ProximityUi()
+    {
+        if (_esp32ProximitySwitch is null) return;
+        SetSwitchCheckedSafely(_esp32ProximitySwitch, _prefs.Esp32ProximityEnabled);
+        int active = _prefs.Esp32ProximityPreset;
+        for (int i = 0; i < _esp32ProxPresetBtns.Length; i++)
+        {
+            StyleTogglePill(_esp32ProxPresetBtns[i], i == active, UiHelpers.AccentEmerald);
+        }
+
+        var (u, l) = _prefs.GetEsp32ProximityThresholds();
+        var client = Esp32GattClient.Instance;
+        if (!_prefs.Esp32ProximityEnabled)
+        {
+            _esp32ProxStatusText.Text = "Proximidad RSSI: OFF (control 100% manual)";
+        }
+        else if (client.State != Esp32ConnectionState.Connected)
+        {
+            _esp32ProxStatusText.Text = $"Proximidad RSSI: ON ({u}/{l} dBm) · Esperando conexión ESP32";
+        }
+        else if (client.LastTelemetry is Esp32Telemetry t && t.IgnitionOn)
+        {
+            _esp32ProxStatusText.Text = $"Proximidad RSSI: BLOQUEADA (Ignición ON · {t.Rssi} dBm)";
+        }
+        else if (client.LastTelemetry is Esp32Telemetry t2)
+        {
+            _esp32ProxStatusText.Text = $"Proximidad RSSI: ACTIVA ({u}/{l} dBm) · Actual: {t2.Rssi} dBm";
+        }
+    }
+
     private void SaveEsp32Settings()
     {
         string mac = (_esp32MacEdit.Text ?? string.Empty).Trim().ToUpperInvariant();
@@ -1756,6 +1857,7 @@ public sealed class MainActivity : Activity
         {
             _esp32EventText.Text = $"Último evento: {client.LastEventLine}";
         }
+        RefreshEsp32ProximityUi();
     }
 
     private void RequestBlePermissionsIfNeeded()

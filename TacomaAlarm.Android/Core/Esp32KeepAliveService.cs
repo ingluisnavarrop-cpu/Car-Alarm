@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
+using TacomaAlarm.Core;
 
 namespace TacomaAlarm.AndroidApp.Core;
 
@@ -19,6 +20,8 @@ public sealed class Esp32KeepAliveService : Service
     private const string ChannelId = "tacoma_esp32_channel";
     private const int NotificationId = 9703;
 
+    private readonly Esp32ProximityEngine _proximityEngine = new();
+
     public override IBinder? OnBind(Intent? intent) => null;
 
     public override void OnCreate()
@@ -27,6 +30,7 @@ public sealed class Esp32KeepAliveService : Service
         EnsureNotificationChannel();
         PromoteToForeground("Co-Piloto ESP32 en enlace...");
         Esp32GattClient.Instance.OnStateChanged += HandleEsp32StateChanged;
+        Esp32GattClient.Instance.OnTelemetryReceived += HandleEsp32Telemetry;
     }
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
@@ -61,7 +65,34 @@ public sealed class Esp32KeepAliveService : Service
     public override void OnDestroy()
     {
         Esp32GattClient.Instance.OnStateChanged -= HandleEsp32StateChanged;
+        Esp32GattClient.Instance.OnTelemetryReceived -= HandleEsp32Telemetry;
         base.OnDestroy();
+    }
+
+    private void HandleEsp32Telemetry(Esp32Telemetry telemetry)
+    {
+        var prefs = new AlarmPreferences(this);
+        if (!prefs.Esp32ProximityEnabled)
+        {
+            _proximityEngine.Reset();
+            return;
+        }
+
+        var (unlockDbm, lockDbm) = prefs.GetEsp32ProximityThresholds();
+        _proximityEngine.UnlockThresholdDbm = unlockDbm;
+        _proximityEngine.LockThresholdDbm = lockDbm;
+
+        var action = _proximityEngine.Update(telemetry.Rssi, telemetry.IgnitionOn, SystemClock.ElapsedRealtime());
+        if (action == ProximityAction.UnlockDoorsOnly)
+        {
+            Esp32GattClient.Instance.SendCommand(prefs, Esp32Command.UnlockDoorsOnly);
+            HandleEsp32StateChanged(Esp32ConnectionState.Connected, $"Proximidad: Abrir seguros ({telemetry.Rssi} dBm)");
+        }
+        else if (action == ProximityAction.LockDoorsOnly)
+        {
+            Esp32GattClient.Instance.SendCommand(prefs, Esp32Command.LockDoorsOnly);
+            HandleEsp32StateChanged(Esp32ConnectionState.Connected, $"Proximidad: Cerrar seguros ({telemetry.Rssi} dBm)");
+        }
     }
 
     private void HandleEsp32StateChanged(Esp32ConnectionState state, string text)
