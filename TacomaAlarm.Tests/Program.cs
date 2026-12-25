@@ -66,4 +66,44 @@ AssertTrue(!BleProtocolEncoder.TryParseIdentityHex("677C89", out _), "Short iden
 AssertTrue(!BleProtocolEncoder.TryParseIdentityHex("ZZZZZZZZZZ", out _), "Non-hex identity must fail");
 AssertTrue(BleProtocolEncoder.TryParseCommandByte("0x80", out byte cmd80) && cmd80 == 0x80, "TryParseCommandByte 0x80 failed");
 
-Console.WriteLine("OK: 20/20 vectores BLE (107EE97F68 + 677C897F03), round-trip Canal 37, ComputeIdentifyId y parsing pasaron.");
+// Pruebas Fase 2 (ESP32 BLE GATT + HMAC-SHA256)
+byte[] demoKey = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+byte[] demoNonce = Enumerable.Range(0, 16).Select(i => (byte)(0xA0 + i)).ToArray();
+
+byte[] signedCmd = Esp32Protocol.BuildSignedCommand(demoKey, demoNonce, Esp32Command.LockDoorsOnly, 11, 6);
+string signedCmdHex = Convert.ToHexString(signedCmd);
+if (signedCmdHex != "100B00000006DDB2848F0B6416C331FA96246A136F19")
+{
+    throw new Exception($"HMAC CMD 22B mismatch: {signedCmdHex}");
+}
+
+byte[] signedMac = Esp32Protocol.BuildSignedMacConfig(demoKey, demoNonce, 12, new byte[] { 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF });
+string signedMacHex = Convert.ToHexString(signedMac);
+if (signedMacHex != "340C000000AABBCCDDEEFF15D727AEF4EBB3EC397ED6E85F27CE9C")
+{
+    throw new Exception($"HMAC MAC 27B mismatch: {signedMacHex}");
+}
+
+byte[] rawTelemetry = new byte[16]
+{
+    0x01,             // version
+    0x70, 0x31,       // 12656 mV (LE)
+    0x09,             // ign=1, armed=1
+    0x01,             // lock relay=1
+    0xF5, 0x00,       // 24.5 C (245 LE)
+    0xC6,             // RSSI = -58 dBm
+    0x2A, 0x00, 0x00, 0x00, // uptime = 42s
+    0x14,             // EVT_ARRIVING_HOME
+    0x1A,             // bme280 + novaConfigured + autoArriveOn
+    0x00, 0x00
+};
+if (!Esp32Protocol.TryParseTelemetry(rawTelemetry, out var tel)
+    || tel.BatteryMv != 12656
+    || !tel.IgnitionOn || !tel.Armed || tel.SirenActive
+    || !tel.HasTemperature || Math.Abs(tel.TemperatureC - 24.5) > 0.01
+    || tel.Rssi != -58 || tel.UptimeSec != 42 || !tel.NovaConfigured || !tel.AutoArriveOn)
+{
+    throw new Exception("Esp32Telemetry parsing mismatch.");
+}
+
+Console.WriteLine("OK: 20/20 vectores BLE (107EE97F68 + 677C897F03) + Fase 2 ESP32 HMAC-SHA256 & Telemetría pasaron.");

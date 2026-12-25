@@ -57,7 +57,11 @@ public sealed class MainActivity : Activity
     private TextView _footerStatusText = null!;
     private TextView _footerMetaText = null!;
 
-    // Tab 1 — Funciones Genius G24 SE + Autoinducción
+    // Tab 1 — Funciones Genius G24 SE + Autoinducción + ESP32 Co-piloto
+    private TextView _esp32StatusText = null!;
+    private TextView _esp32ConnectBtn = null!;
+    private TextView _esp32TelemetryText = null!;
+    private TextView _esp32EventText = null!;
     private TextView _btn3OptMute = null!;
     private TextView _btn3OptFind = null!;
     private TextView _btn3SummaryText = null!;
@@ -66,6 +70,8 @@ public sealed class MainActivity : Activity
     private TextView _autoNoteTab1 = null!;
 
     // Tab 3 — Ajustes
+    private EditText _esp32MacEdit = null!;
+    private EditText _esp32KeyEdit = null!;
     private LinearLayout _profilesListContainer = null!;
     private TextView _deleteProfileBtn = null!;
     private EditText _identityEdit = null!;
@@ -129,6 +135,10 @@ public sealed class MainActivity : Activity
         BleTransmitter.Instance.OnError += HandleTxError;
         BleTransmitter.Instance.OnBurstCompleted += HandleBurstCompleted;
 
+        Esp32GattClient.Instance.OnStateChanged += HandleEsp32StateChanged;
+        Esp32GattClient.Instance.OnTelemetryReceived += HandleEsp32Telemetry;
+        Esp32GattClient.Instance.OnEventLogReceived += HandleEsp32EventLog;
+
         _btReceiver = new BluetoothStateReceiver(this);
         RegisterReceiver(_btReceiver, new IntentFilter(BluetoothAdapter.ActionStateChanged));
 
@@ -150,6 +160,10 @@ public sealed class MainActivity : Activity
         BleTransmitter.Instance.OnStateChanged -= HandleTxStateChanged;
         BleTransmitter.Instance.OnError -= HandleTxError;
         BleTransmitter.Instance.OnBurstCompleted -= HandleBurstCompleted;
+
+        Esp32GattClient.Instance.OnStateChanged -= HandleEsp32StateChanged;
+        Esp32GattClient.Instance.OnTelemetryReceived -= HandleEsp32Telemetry;
+        Esp32GattClient.Instance.OnEventLogReceived -= HandleEsp32EventLog;
 
         if (_btReceiver is not null)
         {
@@ -501,6 +515,39 @@ public sealed class MainActivity : Activity
             Orientation = Orientation.Vertical,
         };
 
+        // Card Fase 2: Co-piloto ESP32 BLE GATT (telemetria en vivo + Solo Seguros + NovaDomos)
+        LinearLayout cardEsp = CreateSectionCard("CO-PILOTO ESP32 · BLE GATT (FASE 2)", UiHelpers.AccentEmerald);
+        var espTopRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        espTopRow.SetGravity(GravityFlags.CenterVertical);
+
+        _esp32StatusText = UiHelpers.CreateText(this, "Desconectado", 12f, UiHelpers.TextSecondary, UiHelpers.FontMedium);
+        espTopRow.AddView(_esp32StatusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
+
+        _esp32ConnectBtn = CreateActionPillButton("Conectar", UiHelpers.AccentEmerald, ToggleEsp32Connection);
+        espTopRow.AddView(_esp32ConnectBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        cardEsp.AddView(espTopRow);
+
+        _esp32TelemetryText = UiHelpers.CreateText(this, "Conecta a TacomaAlarm-ESP32 para ver batería, puertas, ignición y RSSI en vivo.", 11.5f, UiHelpers.AccentCyan, UiHelpers.FontMono);
+        _esp32TelemetryText.SetPadding(UiHelpers.Dp(this, 10), UiHelpers.Dp(this, 8), UiHelpers.Dp(this, 10), UiHelpers.Dp(this, 8));
+        _esp32TelemetryText.Background = UiHelpers.CreateRoundedCard(Color.Argb(200, 11, 17, 33), UiHelpers.CardBorder, 10f, this);
+        var telLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
+        telLp.SetMargins(0, UiHelpers.Dp(this, 8), 0, UiHelpers.Dp(this, 8));
+        cardEsp.AddView(_esp32TelemetryText, telLp);
+
+        var espRow1 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        espRow1.AddView(CreateActionPillButton("🔒 Solo Seguros", UiHelpers.AccentCyan, () => SendEsp32Action(Esp32Command.LockDoorsOnly, "Cerrar solo seguros")), CreateRowWeightParams(0, 4));
+        espRow1.AddView(CreateActionPillButton("🔓 Abrir Seguros", UiHelpers.AccentEmerald, () => SendEsp32Action(Esp32Command.UnlockDoorsOnly, "Abrir solo seguros")), CreateRowWeightParams(4, 0));
+        cardEsp.AddView(espRow1, MarginBottom(6));
+
+        var espRow2 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        espRow2.AddView(CreateActionPillButton("💡 Luces Bienv.", UiHelpers.AccentAmber, () => SendEsp32Action(Esp32Command.FlashLights, "Luces de bienvenida")), CreateRowWeightParams(0, 4));
+        espRow2.AddView(CreateActionPillButton("🏠 Llegando a Casa", Color.Rgb(56, 189, 248), () => SendEsp32Action(Esp32Command.ArrivingHome, "Aviso Llegando a Casa (NovaDomos)")), CreateRowWeightParams(4, 0));
+        cardEsp.AddView(espRow2, MarginBottom(6));
+
+        _esp32EventText = UiHelpers.CreateText(this, "Último evento: —", 11f, UiHelpers.TextSecondary, UiHelpers.FontMono);
+        cardEsp.AddView(_esp32EventText);
+        col.AddView(cardEsp, MarginBottom(12));
+
         // Card selector de byte para Botón 3 (*)
         LinearLayout cardMap = CreateSectionCard("MACROS SECUENCIALES · GENIUS G24 SE", UiHelpers.AccentCyan);
         cardMap.AddView(CreateBodyText(
@@ -767,6 +814,23 @@ public sealed class MainActivity : Activity
         profileBtnRow.AddView(_deleteProfileBtn, CreateRowWeightParams(4, 0));
         cardProfiles.AddView(profileBtnRow);
         col.AddView(cardProfiles, MarginBottom(12));
+
+        // 0.5 Co-piloto ESP32 (Fase 2 BLE GATT)
+        LinearLayout cardEspCfg = CreateSectionCard("CO-PILOTO ESP32 · BLE GATT (FASE 2)", UiHelpers.AccentCyan);
+        cardEspCfg.AddView(CreateLabelText("MAC BLE de la ESP32 (defecto: 20:50:0D:DA:45:FE, o vacía para escanear):"));
+        _esp32MacEdit = CreateStyledEditText(Esp32Protocol.DefaultEsp32Mac, InputTypes.TextFlagCapCharacters | InputTypes.TextFlagNoSuggestions, 17);
+        cardEspCfg.AddView(_esp32MacEdit);
+
+        cardEspCfg.AddView(CreateLabelText("Llave HMAC-SHA256 (64 hex opcional en banco; obligatoria en modo estricto):"));
+        _esp32KeyEdit = CreateStyledEditText("Vacío = modo banco sin firma", InputTypes.TextFlagCapCharacters | InputTypes.TextFlagNoSuggestions, 64);
+        cardEspCfg.AddView(_esp32KeyEdit);
+
+        var espCfgBtns = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        espCfgBtns.SetPadding(0, dp8, 0, 0);
+        espCfgBtns.AddView(CreateActionPillButton("Guardar ESP32", UiHelpers.AccentEmerald, SaveEsp32Settings), CreateRowWeightParams(0, 4));
+        espCfgBtns.AddView(CreateActionPillButton("Portal OTA (3m)", UiHelpers.AccentAmber, () => SendEsp32Action(Esp32Command.StartOta, "Portal OTA Wi-Fi (3 min)", 3)), CreateRowWeightParams(4, 0));
+        cardEspCfg.AddView(espCfgBtns);
+        col.AddView(cardEspCfg, MarginBottom(12));
 
         // 1. Identidad RF + Estudio
         LinearLayout cardId = CreateSectionCard("IDENTIDAD RF DEL VEHÍCULO (5 BYTES HEX)", UiHelpers.AccentCyan);
@@ -1270,6 +1334,8 @@ public sealed class MainActivity : Activity
     private void LoadSettingsValues()
     {
         _identityEdit.Text = _prefs.PhoneIdentity;
+        _esp32MacEdit.Text = _prefs.Esp32Mac;
+        _esp32KeyEdit.Text = _prefs.Esp32HmacKeyHex;
         _durationEdit.Text = _prefs.SendDurationMs.ToString();
         _pauseEdit.Text = _prefs.MacroStepPauseMs.ToString();
 
@@ -1311,6 +1377,7 @@ public sealed class MainActivity : Activity
         RefreshAutoIntervalButtons();
         RefreshBtn3Selector();
         RefreshFobBtn3Selector();
+        RefreshEsp32Ui();
     }
 
     private void SetSwitchCheckedSafely(Switch sw, bool value)
@@ -1485,6 +1552,113 @@ public sealed class MainActivity : Activity
         }
     }
 
+    private void ToggleEsp32Connection()
+    {
+        if (Esp32GattClient.Instance.State == Esp32ConnectionState.Connected
+            || Esp32GattClient.Instance.State == Esp32ConnectionState.Connecting
+            || Esp32GattClient.Instance.State == Esp32ConnectionState.Scanning)
+        {
+            Esp32GattClient.Instance.Disconnect();
+            return;
+        }
+
+        if (!BleTransmitter.HasConnectPermission(this))
+        {
+            RequestBlePermissionsIfNeeded();
+            Toast.MakeText(this, "Otorga permisos Bluetooth para conectar a la ESP32", ToastLength.Short)?.Show();
+            return;
+        }
+
+        if (!BleTransmitter.IsBluetoothEnabled(this))
+        {
+            PromptEnableBluetooth();
+            return;
+        }
+
+        Esp32GattClient.Instance.Connect(this, _prefs.Esp32Mac);
+    }
+
+    private void SendEsp32Action(Esp32Command cmd, string label, byte param = 0)
+    {
+        if (Esp32GattClient.Instance.State != Esp32ConnectionState.Connected)
+        {
+            Toast.MakeText(this, "Conecta primero a la ESP32 en esta tarjeta", ToastLength.Short)?.Show();
+            return;
+        }
+
+        bool ok = Esp32GattClient.Instance.SendCommand(_prefs, cmd, param);
+        if (ok)
+        {
+            FeedbackHelper.Play(this, FeedbackPattern.Lock);
+            Toast.MakeText(this, $"ESP32: {label}", ToastLength.Short)?.Show();
+        }
+        else
+        {
+            Toast.MakeText(this, "No se pudo enviar comando a la ESP32", ToastLength.Short)?.Show();
+        }
+    }
+
+    private void SaveEsp32Settings()
+    {
+        string mac = (_esp32MacEdit.Text ?? string.Empty).Trim().ToUpperInvariant();
+        string key = (_esp32KeyEdit.Text ?? string.Empty).Trim().ToUpperInvariant();
+
+        if (!string.IsNullOrEmpty(key) && !Esp32Protocol.TryParseHexKey(key, out _))
+        {
+            Toast.MakeText(this, "La llave HMAC debe estar vacía o tener 64 caracteres hex", ToastLength.Long)?.Show();
+            return;
+        }
+
+        _prefs.Esp32Mac = string.IsNullOrEmpty(mac) ? Esp32Protocol.DefaultEsp32Mac : mac;
+        _prefs.Esp32HmacKeyHex = key;
+        HideSoftKeyboard();
+        Toast.MakeText(this, string.IsNullOrEmpty(key) ? "ESP32 guardada (modo banco)" : "ESP32 guardada con firma HMAC-256", ToastLength.Short)?.Show();
+    }
+
+    private void HandleEsp32StateChanged(Esp32ConnectionState state, string statusText)
+    {
+        RefreshEsp32Ui();
+    }
+
+    private void HandleEsp32Telemetry(Esp32Telemetry telemetry)
+    {
+        RefreshEsp32Ui();
+    }
+
+    private void HandleEsp32EventLog(string line)
+    {
+        _esp32EventText.Text = $"Último evento: {line}";
+    }
+
+    private void RefreshEsp32Ui()
+    {
+        if (_esp32StatusText is null) return;
+
+        var client = Esp32GattClient.Instance;
+        _esp32StatusText.Text = client.StatusText;
+        _esp32StatusText.SetTextColor(client.State == Esp32ConnectionState.Connected
+            ? UiHelpers.AccentEmerald
+            : client.State == Esp32ConnectionState.Disconnected ? UiHelpers.TextSecondary : UiHelpers.AccentAmber);
+
+        _esp32ConnectBtn.Text = client.State == Esp32ConnectionState.Disconnected ? "Conectar" : "Desconectar";
+
+        if (client.LastTelemetry is Esp32Telemetry t && client.State == Esp32ConnectionState.Connected)
+        {
+            string bat = t.HasVehiclePower ? $"{t.BatteryVolts:F2}V" : "USB";
+            string temp = t.HasTemperature ? $" · {t.TemperatureC:F1}°C" : "";
+            string nova = t.NovaConfigured ? " · NovaDomos OK" : "";
+            _esp32TelemetryText.Text =
+                $"Bat: {bat} · RSSI: {t.Rssi} dBm{temp}{nova}\n" +
+                $"Ign: {(t.IgnitionOn ? "ON" : "OFF")} · Ptas: {(t.DoorOpen ? "ABIERTA" : "OK")} · Cofre: {(t.HoodOpen ? "ABIERTO" : "OK")} · Arm: {(t.Armed ? "SÍ" : "NO")}";
+        }
+        else if (client.State == Esp32ConnectionState.Disconnected)
+        {
+            _esp32TelemetryText.Text = "Conecta a TacomaAlarm-ESP32 para ver batería, puertas, ignición y RSSI en vivo.";
+        }
+
+        _esp32EventText.Text = $"Último evento: {client.LastEventLine}";
+    }
+
     private void RequestBlePermissionsIfNeeded()
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(31))
@@ -1500,6 +1674,10 @@ public sealed class MainActivity : Activity
         if (CheckSelfPermission(Manifest.Permission.BluetoothConnect) != Permission.Granted)
         {
             missing.Add(Manifest.Permission.BluetoothConnect);
+        }
+        if (CheckSelfPermission(Manifest.Permission.BluetoothScan) != Permission.Granted)
+        {
+            missing.Add(Manifest.Permission.BluetoothScan);
         }
 
         if (missing.Count > 0)

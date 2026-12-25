@@ -80,6 +80,10 @@ public sealed class AlarmPreferences
     private const string KeyLastCommandTimestampMs = "last_command_timestamp_ms";
     private const string KeyLastActionDescription = "last_action_description";
 
+    private const string KeyEsp32Mac = "esp32_ble_mac";
+    private const string KeyEsp32HmacKeyHex = "esp32_hmac_key_hex";
+    private const string KeyEsp32CmdCounter = "esp32_cmd_counter";
+
     private readonly ISharedPreferences _prefs;
 
     public AlarmPreferences(Context context)
@@ -524,6 +528,31 @@ public sealed class AlarmPreferences
         SaveVehicleProfiles(profiles);
         SelectVehicleProfile(profiles[0].ProfileId);
         return true;
+    }
+
+    public string Esp32Mac
+    {
+        get => GetStringWithFallback(KeyEsp32Mac, Esp32Protocol.DefaultEsp32Mac).ToUpperInvariant();
+        set => SetStringWithFallback(KeyEsp32Mac, value?.ToUpperInvariant(), Esp32Protocol.DefaultEsp32Mac);
+    }
+
+    public string Esp32HmacKeyHex
+    {
+        get => (_prefs.GetString(KeyEsp32HmacKeyHex, string.Empty) ?? string.Empty).Trim().ToUpperInvariant();
+        set => _prefs.Edit()!.PutString(KeyEsp32HmacKeyHex, (value ?? string.Empty).Trim().ToUpperInvariant())!.Commit();
+    }
+
+    public uint Esp32CmdCounter
+    {
+        get => unchecked((uint)_prefs.GetInt(KeyEsp32CmdCounter, 0));
+        set => _prefs.Edit()!.PutInt(KeyEsp32CmdCounter, unchecked((int)value))!.Commit();
+    }
+
+    public uint NextEsp32CmdCounter()
+    {
+        uint next = Esp32CmdCounter + 1u;
+        Esp32CmdCounter = next;
+        return next;
     }
 
     private void SaveVehicleProfiles(List<VehicleProfile> profiles)
