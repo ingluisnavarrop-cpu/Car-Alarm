@@ -232,8 +232,15 @@ static void updateDebouncedInputs() {
     }
 
     if ((now - g_inputChangeMs) >= 60 && raw != g_stableInputMask) {
-        uint8_t rising = raw & static_cast<uint8_t>(~g_stableInputMask);
+        uint8_t changed = raw ^ g_stableInputMask;
+        uint8_t rising  = raw & static_cast<uint8_t>(~g_stableInputMask);
         g_stableInputMask = raw;
+
+        if (g_bleConnected && g_charTelemetry != nullptr) {
+            auto t = buildTelemetry();
+            g_charTelemetry->setValue(reinterpret_cast<const uint8_t*>(&t), sizeof(t));
+            g_charTelemetry->notify();
+        }
 
         if (rising & TacomaBle::BIT_IN_SIREN) {
             Serial.println("[ALERTA] Disparo de sirena detectado!");
@@ -243,6 +250,11 @@ static void updateDebouncedInputs() {
         if (rising & TacomaBle::BIT_IN_DOOR) {
             recordEvent(TacomaBle::EVT_DOOR_OPEN, "DOOR_OPEN");
             sendEspNowIfIdle(TacomaEspNow::MSG_DOOR_CHANGE, TacomaBle::EVT_DOOR_OPEN);
+        }
+        if (changed & TacomaBle::BIT_IN_ARM) {
+            bool isArmed = (raw & TacomaBle::BIT_IN_ARM) != 0;
+            Serial.printf("[ESTADO] Alarma Tacoma (P32): %s\n", isArmed ? "ARMADA" : "DESARMADA");
+            sendEspNowIfIdle(TacomaEspNow::MSG_HEARTBEAT, g_lastEvent);
         }
     }
 }
