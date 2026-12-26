@@ -242,18 +242,33 @@ static void updateDebouncedInputs() {
             g_charTelemetry->notify();
         }
 
+        bool espNowSent = false;
         if (rising & TacomaBle::BIT_IN_SIREN) {
             Serial.println("[ALERTA] Disparo de sirena detectado!");
             recordEvent(TacomaBle::EVT_SIREN_TRIGGER, "SIREN_TRIGGER");
             sendEspNowIfIdle(TacomaEspNow::MSG_ALERT_SIREN, TacomaBle::EVT_SIREN_TRIGGER);
+            espNowSent = true;
         }
         if (rising & TacomaBle::BIT_IN_DOOR) {
             recordEvent(TacomaBle::EVT_DOOR_OPEN, "DOOR_OPEN");
-            sendEspNowIfIdle(TacomaEspNow::MSG_DOOR_CHANGE, TacomaBle::EVT_DOOR_OPEN);
+            if (!espNowSent) {
+                sendEspNowIfIdle(TacomaEspNow::MSG_DOOR_CHANGE, TacomaBle::EVT_DOOR_OPEN);
+                espNowSent = true;
+            }
         }
-        if (changed & TacomaBle::BIT_IN_ARM) {
-            bool isArmed = (raw & TacomaBle::BIT_IN_ARM) != 0;
-            Serial.printf("[ESTADO] Alarma Tacoma (P32): %s\n", isArmed ? "ARMADA" : "DESARMADA");
+        constexpr uint8_t SYNC_MASK = TacomaBle::BIT_IN_IGN |
+                                      TacomaBle::BIT_IN_DOOR |
+                                      TacomaBle::BIT_IN_HOOD |
+                                      TacomaBle::BIT_IN_ARM |
+                                      TacomaBle::BIT_IN_SIREN;
+        if (!espNowSent && (changed & SYNC_MASK)) {
+            Serial.printf("[ESTADO] Entradas actualizadas -> IN=0x%02X (Ign=%u Pta=%u Cof=%u Arm=%u Sir=%u)\n",
+                          raw,
+                          (raw & TacomaBle::BIT_IN_IGN)   ? 1 : 0,
+                          (raw & TacomaBle::BIT_IN_DOOR)  ? 1 : 0,
+                          (raw & TacomaBle::BIT_IN_HOOD)  ? 1 : 0,
+                          (raw & TacomaBle::BIT_IN_ARM)   ? 1 : 0,
+                          (raw & TacomaBle::BIT_IN_SIREN) ? 1 : 0);
             sendEspNowIfIdle(TacomaEspNow::MSG_HEARTBEAT, g_lastEvent);
         }
     }

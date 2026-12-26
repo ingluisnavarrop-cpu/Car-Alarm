@@ -1,6 +1,6 @@
 # Manual de Operación, Seguridad y Mantenimiento — TacomaAlarm ESP32 (Fase 2)
 
-> **Proyecto:** Car Alarm (Toyota Tacoma '97) · **Firmware base:** `v0.3.2` (`NodeMCU ESP-32S V1.1`, 4 MB Flash, particiones OTA dual `app0`/`app1` + `LittleFS`)  
+> **Proyecto:** Car Alarm (Toyota Tacoma '97) · **Firmware base:** `v0.3.3` (`NodeMCU ESP-32S V1.1`, 4 MB Flash, particiones OTA dual `app0`/`app1` + `LittleFS`)  
 > **App Android:** `TacomaAlarm v1.4.4` (`com.tacoma97.caralarm`) · **Integración hogar:** `NovaDomos_Centralita` (ESP-NOW Canal 1 + HMAC-SHA256)  
 > **Regla de seguridad:** Este documento **no contiene llaves ni contraseñas secretas**. La llave HMAC-SHA256 de 64 caracteres hex vive únicamente en la memoria NVS de la ESP32, en tu celular autorizado y en tu archivo local excluido de Git (`CrowSmartAlarm\firmware\include\secrets.h`).
 
@@ -99,11 +99,11 @@ El binario listo para subir se genera en:
 
 ## 6. Estado Validado en Laboratorio y Notas de Montaje PCB
 
-### Validaciones completadas en protoboard (`v0.3.2`)
+### Validaciones completadas en protoboard (`v0.3.3`)
 - **Salidas de potencia (`K1–K4`):** 4 relés reales `SRD-05VDC-SL-C` accionados vía BLE GATT desde Galaxy S26 con **`Strict=ON` (HMAC-SHA256 + Anti-Replay)**.
 - **Entrada Sirena (`P33`):** Disparo en vivo → ESP-NOW Canal 1 → `NovaDomos_Centralita` → HiveMQ TLS → Azure → Notificación Push Crítica + Defensa Perimetral (sin tocar la sirena física Crow Runner de la casa).
-- **Entrada Armada/Desarmada (`P32`):** Sincronización instantánea y silenciosa de candado (`🔒 Armada` / `🔓 Desarmada`) hacia `TacomaAlarm` (BLE) y `NovaDomos → Tacoma` (ESP-NOW).
-- **Portal OTA Wi-Fi (`192.168.4.1`):** Apertura remota por BLE firmado y carga del portal web verificada.
+- **Entradas de estado (`SVN` Ignición, `P34` Puertas, `P35` Cofre, `P32` Armada):** Las 4 entradas estabilizadas con *pull-up* `10 kΩ` (`IN=0x00` en reposo) y sincronizadas al instante y en silencio hacia `TacomaAlarm` (BLE) y `NovaDomos → Tacoma` (ESP-NOW).
+- **Actualización OTA Wi-Fi real (`192.168.4.1`):** Apertura remota por BLE firmado y carga real de `firmware.bin` (`v0.3.2` → `v0.3.3`) desde el celular con reinicio automático sin cable USB-C verificada.
 
 ### Notas importantes para montaje de la PCB (`TacomaAlarm-Core-v1`)
 1. **Entradas `SVN (P39)` Ignición, `P34` Puertas y `P35` Cofre:** en el ESP32 son pines *solo entrada* sin *pull-up* interno; en protoboard flotan como `ON/ABIERTA`, pero en la PCB final ya llevan sus resistencias externas de `10 kΩ` a `3V3` junto a los optoacopladores `EL357N`.
